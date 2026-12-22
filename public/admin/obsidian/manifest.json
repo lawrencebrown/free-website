@@ -1,0 +1,9 @@
+{
+  "id": "free-website",
+  "name": "Free Website",
+  "version": "1.0.1",
+  "minAppVersion": "1.11.4",
+  "description": "Write articles for your Free Website and publish them from here.",
+  "author": "Free Website",
+  "isDesktopOnly": false
+}

@@ -1,0 +1,26 @@
+{
+  "name": "free-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small personal website with its own editing page. Free to run on Cloudflare.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "node --test test/unit.test.js",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": { "marked": "18.4.4" },
+  "devDependencies": { "linkedom": "^0.18.12", "wrangler": "^4.176.2" },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_PASSWORD": {
+        "description": "The password you will use to edit your website. Choose at least 12 characters and save it in your password manager."
+      },
+      "DB": { "description": "Stores your words." },
+      "PICTURES": { "description": "Stores your pictures." }
+    }
+  }
+}

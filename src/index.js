@@ -1,0 +1,105 @@
+// The whole site: public pages, the editing page's API, and pictures.
+import { isPictureId } from '../public/admin/model.js';
+import { handleApi } from './api.js';
+import { isSignedIn } from './auth.js';
+import { feed, missing, page, sitemap, theme } from './render.js';
+import { get, livePages, load, loadStarter, prepare, redirectFor } from './store.js';
+
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000'
+};
+
+function reply(body, type, { status = 200, cache = 'no-cache', ...headers } = {}) {
+  return new Response(body, { status, headers: { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': cache, ...headers } });
+}
+/** Not kept by browsers, so an address can later be changed back. */
+const redirect = (to, status = 302) => new Response(null, { status, headers: { Location: to, 'Cache-Control': 'no-cache' } });
+const html = (body, options) => reply(body, 'text/html', options);
+
+async function respond(request, env) {
+  const url = new URL(request.url);
+  const { origin, pathname: path } = url;
+  const [first, ...rest] = path.split('/').slice(1);
+
+  // Previews of a pull request have no database: show the starter content, with no editing.
+  const db = env.DB;
+  if (db) await prepare(db);
+
+  if (first === 'api') {
+    return db ? handleApi(request, env, url) : Response.json({ error: 'This is a preview. Edit the live site instead.' }, { status: 503 });
+  }
+  if (!['GET', 'HEAD'].includes(request.method)) return reply('Method not allowed', 'text/plain', { status: 405, Allow: 'GET, HEAD' });
+
+  if (first === 'admin') {
+    if (path === '/admin') return redirect(`${origin}/admin/`);
+    if (!db) return reply('This is a preview of a design change. To edit your website, open /admin/ on the live site.', 'text/plain', { status: 404 });
+    if (rest[0] === 'preview') {
+      if (!await isSignedIn(env, request)) return redirect(`${origin}/admin/`);
+      const item = await get(db, rest[1] ?? '');
+      if (!item) return reply('This page no longer exists.', 'text/plain', { status: 404 });
+      const site = await load(db, 'page', '');
+      if (item.kind === 'settings') {
+        return html(page({ ...site, settings: item.draft ?? item.live }, site.item, site.item.live, origin, { noindex: true }), { cache: 'no-store' });
+      }
+      return html(page(site, item, item.draft ?? item.live, origin, { noindex: true }), { cache: 'no-store' });
+    }
+    const asset = await env.ASSETS.fetch(request);
+    const response = new Response(asset.body, asset);
+    response.headers.set('X-Robots-Tag', 'noindex');
+    response.headers.set('Cache-Control', 'no-cache');
+    return response;
+  }
+
+  if (first === 'pictures') {
+    const [id, size] = rest;
+    if (!isPictureId(id ?? '') || !['small', 'large'].includes(size) || rest.length > 2 || !env.PICTURES) return reply('Not found', 'text/plain', { status: 404 });
+    const { value, metadata } = await env.PICTURES.getWithMetadata(`${id}/${size}`, { type: 'stream', cacheTtl: 86400 });
+    if (!value) return reply('Not found', 'text/plain', { status: 404 });
+    // A picture's address never changes what it shows, so browsers can keep it.
+    return new Response(value, { headers: { 'Content-Type': metadata?.type ?? 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  }
+
+  const slugs = path.replace(/^\/|\/$/g, '');
+  const isPost = first === 'articles' && rest[0];
+  const [kind, slug] = isPost ? ['post', slugs.slice('articles/'.length)] : ['page', slugs];
+  const site = db ? await load(db, kind, slug) : loadStarter(kind, slug);
+
+  if (path === '/theme.css') {
+    // The page asks for its own colours, so a preview of new ones works before they are published.
+    const [background, text, link] = /^\?[0-9a-f]{18}$/.test(url.search) ? url.search.slice(1).match(/.{6}/g).map(hex => `#${hex}`) : [];
+    return reply(theme(background ? { colours: { background, text, link } } : site.settings), 'text/css');
+  }
+  if (path === '/feed.xml') return reply(feed(site, origin), 'application/rss+xml');
+  if (path === '/robots.txt') {
+    // Pages say noindex until the owner turns search on. Crawlers have to be let in to read that.
+    return reply(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${site.settings.searchable ? `Sitemap: ${origin}/sitemap.xml\n` : ''}`, 'text/plain');
+  }
+  if (path === '/sitemap.xml') return reply(sitemap(db ? await livePages(db) : [{ path: '/', published: new Date().toISOString() }], origin), 'application/xml');
+
+  if (site.item) {
+    return path.endsWith('/') ? html(page(site, site.item, site.item.live, origin)) : redirect(`${origin}${path}/${url.search}`, 301);
+  }
+  const moved = db && await redirectFor(db, path.endsWith('/') ? path : `${path}/`);
+  if (moved) return redirect(origin + moved, 301);
+  return html(missing(site, origin), { status: 404 });
+}
+
+export default {
+  async fetch(request, env) {
+    let response;
+    try {
+      response = await respond(request, env);
+    } catch (error) {
+      console.error(error);
+      const message = 'Something went wrong. Try again in a minute.';
+      response = new URL(request.url).pathname.startsWith('/api/')
+        ? Response.json({ error: message }, { status: 500 }) : reply(message, 'text/plain', { status: 500 });
+    }
+    const secured = new Response(response.body, response);
+    for (const [name, value] of Object.entries(SECURITY)) secured.headers.set(name, value);
+    return secured;
+  }
+};

@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "my-website",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // The Worker handles every address except the plain files in public/assets/.
+    "run_worker_first": ["/*", "!/assets/*"]
+  },
+  // Cloudflare creates both of these on the first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "my-website" }],
+  "kv_namespaces": [{ "binding": "PICTURES" }],
+  "observability": { "enabled": true },
+  // A pull request's preview has no database, so it shows the sample content
+  // (src/starter.js) and can never change the live site.
+  "previews": {}
+}
