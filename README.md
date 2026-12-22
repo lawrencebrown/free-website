@@ -90,15 +90,13 @@ To update the plugin later, download it again and replace only `main.js` and `ma
 
 You don't need this to set up your website. You can change words, pictures, colours and the typeface on the editing page. For anything else, ask an AI agent that works in the cloud. It changes the code in your GitHub account, and you approve the change before it goes live.
 
-**Once, before your first change:** in Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Build**, **Branch control**. Check that **Enable Preview Builds** is ticked.
-
 1. Open [Claude Code](https://claude.ai/code) or [Codex](https://chatgpt.com/codex/cloud) in your browser and sign in. Claude Code needs a paid Claude plan. Check that your ChatGPT plan includes Codex. If you see a page that offers a download, you don't need it. Select **Log in** instead.
-2. Connect GitHub if it asks, and give it access to your website's repository only.
+2. Connect GitHub if it asks, and give it access to your website's repository only. If you connected GitHub before you made this website, add the new repository: on GitHub, open [Installed GitHub Apps](https://github.com/settings/installations), select **Configure** beside **Claude** or **ChatGPT Codex Connector**, choose your website under **Select repositories**, then **Save**.
 3. In Claude Code, choose that repository. In Codex, leave **Default environment** as it is and name your repository in the message. Then say what you want. For example:
 
    > In my GitHub repository `your-name/your-website`, make the headings larger and put my name in the middle at the top. Show me pictures of the result on a phone and a computer, then open a pull request.
 
-4. Open the pull request on GitHub. Cloudflare adds a link to a preview. The preview shows the new design with sample words, because it can't touch your real website.
+4. Open the pull request on GitHub. After a minute or so, Cloudflare adds a comment with a **Preview** link. The preview shows the new design with sample words, because it can't touch your real website. If there is no link, open your website in Cloudflare, then **Settings**, **Build**, **Branch control**, and tick **Enable Preview Builds**.
 5. If you like it, select **Merge pull request**. Your website changes a few minutes later. If you don't, ask for changes or close it.
 
 Your words and pictures are not in GitHub, so a design change can't overwrite them.
