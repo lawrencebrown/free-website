@@ -21,6 +21,10 @@ Words, pictures, page order, colours and typeface are changed at `/admin/` on th
 5. Open a pull request. Say what changed in plain words and include screenshots if you can. Cloudflare comments with a preview link when preview builds are on. The preview uses the sample content and has no editing page.
 6. Let the owner merge it. Don't merge it yourself unless they ask you to.
 
+## Update to a newer version
+
+If the owner asks for the newest version of free-website, follow https://raw.githubusercontent.com/lawrencebrown/free-website/main/update/steps.md. Don't merge or copy the files by hand.
+
 ## Where things are
 
 | Path | What it does |
@@ -36,6 +40,7 @@ Words, pictures, page order, colours and typeface are changed at `/admin/` on th
 | `public/admin/` | The editing page. `model.js` is shared with the Worker |
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
 | `public/admin/obsidian/` | The optional Obsidian plugin. Obsidian runs `main.js` as it is. Raise `version` in `manifest.json` when you change it |
+| `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
 To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, `body()` and `blank` in `public/admin/admin.js`, and `BLOCKS` in `public/admin/obsidian/main.js`.
 
@@ -47,6 +52,7 @@ To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model
 - **The setup never replaces the owner's words.** `applySetup()` only runs while nothing has been edited.
 - **A save never overwrites a newer one.** Every change sends the `rev` it was made from.
 - **The Obsidian key stays limited.** `allowed()` in `src/api.js` lists all it can do. Nothing else on the site may depend on Obsidian.
+- **Older websites can update.** In the project itself, `update/files.txt` must list every file, and a test checks it. If `wrangler.jsonc` needs a change, `update/update.js` tells the agent.
 - **No account details in the repository.** Leave database ids and secrets out of a copy that will be shared. Cloudflare may add ids to the owner's own copy. Leave those in place.
 - **Private and light for visitors.** No trackers, cookies, fonts or scripts from other sites unless the owner asks for one and knows what it means.
 

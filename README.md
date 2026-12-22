@@ -101,6 +101,21 @@ You don't need this to set up your website. You can change words, pictures, colo
 
 Your words and pictures are not in GitHub, so a design change can't overwrite them.
 
+## Get a newer version
+
+Your website doesn't change when this project does. If you want what has been added since you made yours, ask the same AI agent. There is no need to update if you are happy with it.
+
+1. In your website's **Settings**, select **Download a backup**.
+2. Set up Claude Code or Codex as in steps 1 to 3 above. Then paste this, with your own repository's name:
+
+   > In my GitHub repository `your-name/your-website`, follow the steps at https://raw.githubusercontent.com/lawrencebrown/free-website/main/update/steps.md to update my website. Then open a pull request and tell me what will change.
+
+3. Look at the preview. It shows sample words in the starting colours, not your own. Then select **Merge pull request**. For a few minutes the website can look mixed up while Cloudflare changes it over. Wait, then reload the page.
+
+Your words, pictures, colours and settings stay as they are. Design changes an agent made for you are replaced, so it lists them and asks which you still want. To go back, open the pull request on GitHub, select **Revert** and merge the new pull request it makes. If you changed anything on the editing page since the update, restore your backup too. That also removes anything you wrote since the backup.
+
+If the agent says it can't download the files, open its environment settings, allow internet access to `raw.githubusercontent.com`, and ask again in a new chat.
+
 ## Look after it
 
 - **Back it up.** In **Settings**, select **Download a backup**. Do it after any big change.
