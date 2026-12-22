@@ -85,7 +85,7 @@ test('first-time setup: preview, skip, build, again, and never over the owner’
   assert.equal(await state(), 'new');
   assert.match(await text('/'), /Set up my website/);
   assert.doesNotMatch(await text('/about/'), /Set up my website/);
-  const answers = { kind: 'writing', name: 'Sam <b>', description: 'I write.', email: 'sam@example.com', pages: ['articles', 'questions', 'evil'], menu: 'side', opening: 'wide', home: ['latest', 'featured', 'contact'], list: 'pictures', font: 'rounded', palette: 'dark' };
+  const answers = { kind: 'writing', name: 'Sam <b>', description: 'I write.', email: 'sam@example.com', pages: ['articles', 'questions', 'evil'], layout: 'side', opening: 'wide', home: ['latest', 'featured', 'contact'], list: 'pictures', font: 'inter', palette: 'night' };
   const { html } = await api('POST', 'setup/preview', { answers });
   assert.match(html, /Sam &lt;b&gt;/);
   assert.match(html, /<h1>I write<\/h1>/, 'what they do is the first line');
@@ -93,7 +93,7 @@ test('first-time setup: preview, skip, build, again, and never over the owner’
   const wordy = (await api('POST', 'setup/preview', { answers: { ...answers, description: long } })).html;
   assert.match(wordy, /<h1>Sam &lt;b&gt;<\/h1>[\s\S]*<p>I write long/);
   assert.doesNotMatch(html, /Set up my website|<p>I write/);
-  assert.match(html, /class="block featured"/);
+  assert.match(html, /class="block featured named"/);
   assert.doesNotMatch(await text('/'), /Sam/);
   await api('POST', 'setup/skip', {});
   assert.equal(await state(), 'again');
@@ -103,7 +103,7 @@ test('first-time setup: preview, skip, build, again, and never over the owner’
   assert.equal((await api('POST', 'setup', { answers })).status, 200);
   const strip = page => page.replace(/<meta name="robots"[^>]*>|<link rel="canonical"[^>]*>/g, '').replace(/\s+/g, ' ');
   assert.equal(strip(await text('/')), strip(html), 'the preview is what you get');
-  assert.match(html, /<body class="side">/);
+  assert.match(html, /<body class="side home">/);
   assert.match(await text('/questions/'), /first time/);
   assert.equal((await visit('/services/')).status, 404);
   assert.equal((await api('PUT', 'items/home', { rev: early.rev, doc: {} })).status, 409, 'a tab from before the setup');
@@ -111,15 +111,15 @@ test('first-time setup: preview, skip, build, again, and never over the owner’
   assert.deepEqual((await api('GET', 'setup')).answers.pages, ['articles', 'questions'], 'kept for another go');
 
   // No articles: not in the menu or the site map, and no samples.
-  assert.equal((await api('POST', 'setup', { answers: { kind: 'single', menu: 'side', pages: [], home: ['latest', 'featured', 'about'] } })).status, 200);
+  assert.equal((await api('POST', 'setup', { answers: { kind: 'single', layout: 'side', pages: [], home: ['latest', 'featured', 'about'] } })).status, 200);
   const single = await text('/');
-  assert.doesNotMatch(single, /<nav|Latest|Featured|class="side"/);
+  assert.doesNotMatch(single, /<nav|Latest|Featured|class="side/);
   assert.doesNotMatch(await text('/sitemap.xml'), /articles/);
 
   // Nonsense builds the plain site instead of failing.
   assert.equal((await api('POST', 'setup', { answers: { kind: '__proto__', pages: 'x', palette: {}, home: 5 } })).status, 200);
 
-  assert.equal((await api('POST', 'setup', { answers: { pages: ['about', 'services', 'articles', 'contact'], menu: 'top', home: ['latest'] } })).status, 200);
+  assert.equal((await api('POST', 'setup', { answers: { pages: ['about', 'services', 'articles', 'contact'], layout: 'journal', home: ['latest'] } })).status, 200);
   assert.equal(await state(), 'again');
   await edit('contact', { title: 'Reach me' });
   assert.equal(await state(), null);
@@ -294,7 +294,8 @@ test('settings: search, colours and contact details', async () => {
   assert.match(home, /href="tel:\+442079460000"/);
   assert.doesNotMatch(home, /noindex/);
   assert.match(await text('/theme.css'), /--link: #005500/);
-  assert.match(await text('/theme.css?ffffff000000123456'), /--link: #123456/);
+  assert.match(await text('/theme.css'), /--accent: #005500; --on-accent: #ffffff/);
+  assert.match(await text('/theme.css?ffffff000000123456f4c84a'), /--link: #123456;.*--accent: #f4c84a; --on-accent: #000000/);
   assert.match(await text('/theme.css?}body{x'), /--link: #005500/);
   assert.match(await text('/robots.txt'), /Sitemap/);
   assert.match(await text('/sitemap.xml'), /\/about\//);
@@ -359,6 +360,20 @@ test('a menu with one page in it still shows, and moving, deleting or restoring 
   assert.equal((await api('POST', 'import', { ...backup, items: backup.items.map(item => ({ ...item, updated: at })) })).status, 200);
   assert.equal((await api('GET', 'items')).setup, null);
   assert.equal((await api('POST', 'setup', { answers: {} })).status, 409);
+});
+
+test('the typefaces come from the site itself, and only YouTube’s player can be framed', async () => {
+  const home = await visit('/');
+  const policy = home.headers.get('Content-Security-Policy');
+  assert.match(policy, /font-src 'self';/);
+  assert.match(policy, /frame-src 'self' https:\/\/www\.youtube-nocookie\.com;/);
+  for (const name of ['geist-latin', 'geist-latin-ext', 'inter-latin', 'inter-latin-ext']) {
+    const font = await visit(`/assets/fonts/${name}.woff2`);
+    assert.equal(font.status, 200, name);
+    assert.match(font.headers.get('Cache-Control'), /immutable/);
+  }
+  for (const address of ['/assets/sample.png', '/assets/samples/hands.webp', '/assets/video.js']) assert.equal((await visit(address)).status, 200, address);
+  assert.equal((await api('PUT', 'pictures/sample-hands/large', webp)).status, 400, 'a sample picture can’t be replaced');
 });
 
 test('order of the menu', async () => {

@@ -1,12 +1,12 @@
 // The whole site: public pages, the editing page's API, and pictures.
-import { isPictureId } from '../public/admin/model.js';
+import { clean, isPictureId } from '../public/admin/model.js';
 import { handleApi } from './api.js';
 import { isSignedIn } from './auth.js';
 import { feed, missing, page, sitemap, theme } from './render.js';
 import { get, livePages, load, loadStarter, prepare, redirectFor } from './store.js';
 
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; form-action 'self'; base-uri 'none'; frame-ancestors 'self'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=31536000'
@@ -42,7 +42,7 @@ async function respond(request, env) {
       if (!item) return reply('This page no longer exists.', 'text/plain', { status: 404 });
       const site = await load(db, 'page', '');
       if (item.kind === 'settings') {
-        return html(page({ ...site, settings: item.draft ?? item.live }, site.item, site.item.live, origin, { noindex: true }), { cache: 'no-store' });
+        return html(page({ ...site, settings: clean('settings', item.draft ?? item.live) }, site.item, site.item.live, origin, { noindex: true }), { cache: 'no-store' });
       }
       return html(page(site, item, item.draft ?? item.live, origin, { noindex: true }), { cache: 'no-store' });
     }
@@ -69,8 +69,8 @@ async function respond(request, env) {
 
   if (path === '/theme.css') {
     // The page asks for its own colours, so a preview of new ones works before they are published.
-    const [background, text, link] = /^\?[0-9a-f]{18}$/.test(url.search) ? url.search.slice(1).match(/.{6}/g).map(hex => `#${hex}`) : [];
-    return reply(theme(background ? { colours: { background, text, link } } : site.settings), 'text/css');
+    const [background, text, link, accent] = /^\?[0-9a-f]{24}$/.test(url.search) ? url.search.slice(1).match(/.{6}/g).map(hex => `#${hex}`) : [];
+    return reply(theme(background ? { colours: { background, text, link, accent } } : site.settings), 'text/css');
   }
   if (path === '/feed.xml') return reply(feed(site, origin), 'application/rss+xml');
   if (path === '/robots.txt') {

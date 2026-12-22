@@ -9,11 +9,19 @@ export const BLOCKS = {
   quote: 'Quote',
   button: 'Button',
   articles: 'Latest articles',
-  featured: 'Featured article'
+  featured: 'Featured article',
+  video: 'Video',
+  preview: 'Link preview'
 };
 
-export const FONTS = { system: 'Plain', humanist: 'Warm', rounded: 'Rounded' };
-export const COLOURS = { background: '#ffffff', text: '#1f1f1f', link: '#1f1f1f' };
+/** The site sends Geist and Inter itself. The rest are on each visitor's device already. */
+export const FONTS = { geist: 'Geist', inter: 'Inter', system: 'The one on each visitor’s device', humanist: 'Warm', rounded: 'Rounded' };
+export const LAYOUTS = {
+  columns: { name: 'Columns', hint: 'Names of sections on the left, the rest beside them. Suits most websites.' },
+  journal: { name: 'Journal', hint: 'Your newest article is large, with the others in a dated list.' },
+  side: { name: 'Sidebar', hint: 'Your name, a line about you and the menu stay on the left. On a phone they go on top.' }
+};
+export const COLOURS = { background: '#ffffff', text: '#18201c', link: '#1f5b45', accent: '#1f5b45' };
 
 export const MAX_GALLERY = 60;
 
@@ -50,7 +58,13 @@ export function link(value) {
   return null;
 }
 
-export const isPictureId = id => id === 'sample' || /^[0-9a-f]{32}$/.test(id);
+// The first one is a drawing that sites made by an earlier version still use.
+const SAMPLES = ['sample', 'sample-hands', 'sample-path', 'sample-planting', 'sample-terrace', 'sample-pot', 'sample-bulb'];
+export const isSample = id => SAMPLES.includes(id);
+export const isPictureId = id => isSample(id) || /^[0-9a-f]{32}$/.test(id);
+
+/** The id of a YouTube video, from any of the addresses YouTube gives people. Null if it isn't one. */
+export const videoId = value => /^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/i.exec(line(value, 2000))?.[1] ?? null;
 
 function picture(value) {
   if (!value || !isPictureId(value.id)) return null;
@@ -67,13 +81,17 @@ function block(value) {
     };
     case 'split': return {
       type: 'split', picture: picture(value.picture), md: text(value.md, 100000),
-      side: oneOf(value.side, ['left', 'right'])
+      side: oneOf(value.side, ['left', 'right']), tint: value.tint === true
     };
-    case 'gallery': return { type: 'gallery', pictures: list(value.pictures, MAX_GALLERY).map(picture).filter(Boolean) };
-    case 'quote': return { type: 'quote', text: text(value.text, 2000), by: line(value.by) };
+    case 'gallery': return { type: 'gallery', pictures: list(value.pictures, MAX_GALLERY).map(picture).filter(Boolean), caption: line(value.caption) };
+    case 'quote': return { type: 'quote', text: text(value.text, 2000), by: line(value.by), size: oneOf(value.size, ['large', 'small']) };
     case 'button': return { type: 'button', label: line(value.label, 80), href: line(value.href, 2000) };
-    case 'articles': return { type: 'articles', heading: line(value.heading) };
+    case 'articles': return { type: 'articles', heading: line(value.heading), list: oneOf(value.list, ['', 'titles']) };
     case 'featured': return { type: 'featured', heading: line(value.heading), post: /^[\w-]{1,64}$/.test(value.post) ? value.post : '' };
+    case 'video': return { type: 'video', url: line(value.url, 2000), picture: picture(value.picture), caption: line(value.caption) };
+    case 'preview': return {
+      type: 'preview', href: line(value.href, 2000), title: line(value.title, 200), description: line(value.description), picture: picture(value.picture)
+    };
     default: return null;
   }
 }
@@ -81,6 +99,12 @@ function block(value) {
 const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const colour = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback);
+
+function colours(sent) {
+  const [background, text, link] = ['background', 'text', 'link'].map(key => colour(sent?.[key], COLOURS[key]));
+  // Earlier versions had no colour for the contact band.
+  return { background, text, link, accent: colour(sent?.accent, link) };
+}
 
 /** Why a document is too big to keep whole, or null. clean() would cut it short. */
 export function tooBig(doc) {
@@ -98,9 +122,10 @@ export function clean(kind, doc = {}) {
       email: line(doc.email, 200), phone: line(doc.phone, 40),
       links: list(doc.links, 12).map(item => ({ label: line(item?.label, 80), href: line(item?.href, 2000) })),
       picture: picture(doc.picture),
-      menu: oneOf(doc.menu, ['top', 'side']), list: oneOf(doc.list, ['words', 'titles', 'pictures']),
+      // Earlier versions only asked where the menu goes.
+      layout: oneOf(doc.layout ?? doc.menu, Object.keys(LAYOUTS)), list: oneOf(doc.list, ['words', 'titles', 'pictures']),
       font: oneOf(doc.font, Object.keys(FONTS)),
-      colours: Object.fromEntries(Object.entries(COLOURS).map(([key, value]) => [key, colour(doc.colours?.[key], value)])),
+      colours: colours(doc.colours),
       searchable: doc.searchable === true
     };
   }
@@ -137,14 +162,20 @@ export function problems(kind, doc) {
       if (!item.label) found.push('A button needs some words on it.');
       checkLink(item.href, `The button “${item.label || 'without words'}”`);
     }
+    if (item.type === 'video' && !videoId(item.url)) found.push('A video needs its YouTube address, such as https://youtu.be/ and the letters after it.');
+    if (item.type === 'preview') {
+      checkLink(item.href, `The link preview “${item.title || 'without a title'}”`);
+      // The site knows the title of its own articles.
+      if (!item.title && !item.href.startsWith('/articles/')) found.push('A link preview needs a title.');
+    }
   }
   return found;
 }
 
-/** Contrast between two #rrggbb colours, from 1 to 21. Text needs 4.5. */
 /** Has a page or article nothing on it yet? A list of articles only counts when there are some. */
-export const isEmpty = (doc, hasPosts) => !doc.picture && (!doc.heading || doc.heading === doc.title) && !doc.blocks.some(item => item.md?.trim() || item.picture || item.pictures?.length || item.text || item.label
+export const isEmpty = (doc, hasPosts) => !doc.picture && (!doc.heading || doc.heading === doc.title) && !doc.blocks.some(item => item.md?.trim() || item.picture || item.pictures?.length || item.text || item.label || item.url || item.href
   || (hasPosts && ['articles', 'featured'].includes(item.type)));
+/** Contrast between two #rrggbb colours, from 1 to 21. Text needs 4.5. */
 export function contrast(a, b) {
   const light = hex => {
     const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -155,4 +186,11 @@ export function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
-export const pictureUrl = (id, size = 'large') => (id === 'sample' ? '/assets/sample.png' : `/pictures/${id}/${size}`);
+/** The colour for words on top of another colour. */
+export function wordsOn(under, { background, text }) {
+  const options = ['#ffffff', background, text, '#000000'];
+  return options.find(option => contrast(option, under) >= 4.5) ?? options.sort((a, b) => contrast(b, under) - contrast(a, under))[0];
+}
+
+export const pictureUrl = (id, size = 'large') => (id === 'sample' ? '/assets/sample.png'
+  : isSample(id) ? `/assets/samples/${id.slice('sample-'.length)}.webp` : `/pictures/${id}/${size}`);

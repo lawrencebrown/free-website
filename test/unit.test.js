@@ -5,12 +5,12 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { toMarkdown } from '../public/admin/markdown.js';
-import { clean, contrast, link, pageSlug, problems, slugify } from '../public/admin/model.js';
-import { build, FIRST, KINDS, PALETTES } from '../public/admin/setup.js';
+import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, slugify, videoId, wordsOn } from '../public/admin/model.js';
+import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 import { zip } from '../public/admin/zip.js';
-import { toHtml } from '../src/markdown.js';
-import { page } from '../src/render.js';
-import { loadStarter } from '../src/store.js';
+import { sections, toHtml } from '../src/markdown.js';
+import { page, theme } from '../src/render.js';
+import { liveItems, loadStarter } from '../src/store.js';
 
 test('links: adds what people leave out and refuses anything unsafe', () => {
   assert.equal(link('example.com/book'), 'https://example.com/book');
@@ -40,7 +40,7 @@ test('content: anything unknown or malformed is dropped', () => {
   assert.deepEqual(doc.blocks, [{ type: 'picture', picture: null, caption: '', size: 'text' }]);
   assert.equal('evil' in doc, false);
   assert.equal(clean('post', { date: '2026-02-31' }).date, '');
-  assert.equal(clean('settings', { colours: { text: 'red;}' } }).colours.text, '#1f1f1f');
+  assert.equal(clean('settings', { colours: { text: 'red;}' } }).colours.text, '#18201c');
   assert.equal(problems('page', clean('page', { title: 'A', blocks: [{ type: 'button', label: 'Go', href: 'nope' }] })).length, 1);
 });
 
@@ -48,12 +48,92 @@ test('setup: every kind of site is ready to publish and easy to read', () => {
   for (const kind of Object.values(KINDS)) for (const { id, kind: type, doc } of build({ ...FIRST, ...kind.start })) {
     assert.deepEqual(problems(type, clean(type, doc)), [], id);
   }
-  for (const { colours } of Object.values(PALETTES)) for (const key of ['text', 'link']) assert.ok(contrast(colours[key], colours.background) >= 4.5);
+});
+
+test('colours: words can be read on every set, and on any colour the owner chooses', () => {
+  const mix = (a, b, part) => `#${[1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * part + parseInt(b.slice(i, i + 2), 16) * (1 - part)).toString(16).padStart(2, '0')).join('')}`;
+  for (const [name, { colours }] of Object.entries(PALETTES)) {
+    const { background, text, link: links, accent } = colours;
+    assert.deepEqual(clean('settings', { colours }).colours, colours, name);
+    // The same shades as in public/assets/site.css.
+    const tint = mix(links, background, 0.08);
+    for (const [words, under] of [[text, background], [links, background], [mix(text, background, 0.75), background], [mix(text, background, 0.75), tint], [links, tint], [text, tint], [wordsOn(links, colours), links], [wordsOn(accent, colours), accent]]) {
+      assert.ok(contrast(words, under) >= 4.5, `${name}: ${words} on ${under}`);
+    }
+  }
+  for (const odd of ['#808080', '#ff0000', '#00ff00', '#777777', '#f4c84a']) assert.ok(contrast(wordsOn(odd, { background: '#ffffff', text: '#444444' }), odd) >= 4.5, odd);
+  assert.match(theme({ colours: PALETTES.yellow.colours }), /--accent: #f4c84a; --on-accent: #1b1b18/);
+});
+
+test('setup: every mix of layout, opening and home page draws, with no part left out', () => {
+  for (const layout of Object.keys(LAYOUTS)) for (const opening of Object.keys(OPENINGS)) for (const pages of [[], ['about', 'articles', 'contact']]) for (const email of ['', 'sam@example.com']) {
+    const answers = cleanAnswers({ ...FIRST, layout, opening, pages, email, home: Object.keys(HOME) });
+    const site = loadStarter('page', '', liveItems(build(answers)));
+    const html = page(site, site.item, site.item.live, 'https://example.com');
+    const at = JSON.stringify(answers);
+    assert.equal(html.match(/<h1/g).length, 1, at);
+    assert.match(html, /What I offer[\s\S]*Your third service/, at);
+    assert.match(html, pages.length || email ? /class="button"[^>]*>Get in touch/ : /<h2>Get in touch/, at);
+    assert.equal(/Your first article/.test(html), pages.length > 0, at);
+    assert.doesNotMatch(html, /undefined|\[object/, at);
+    if (!pages.length) assert.match(html, /<body class="columns home">/, 'one page has one layout');
+  }
+  assert.ok(TYPEFACES.every(name => FONTS[name]));
+});
+
+test('words on a page: big headings start a section, and short services become rows', () => {
+  const parts = sections('Hello\n\n## One\n\n### A\n\nShort.\n\n### B\n\nAlso [short](/x/).\n\n[All](/services/)\n\n## Two\n\n> ## not a section\n\n### C\n\nOne alone.');
+  assert.deepEqual(parts.map(part => [part.heading, part.rows]), [['', false], ['<h2>One</h2>', true], ['<h2>Two</h2>', false]]);
+  assert.equal(parts[1].html.match(/<li>/g).length, 2);
+  assert.match(parts[1].html, /<\/ul><p><a href="\/services\/">All<\/a><\/p>/);
+  assert.match(parts[2].html, /<blockquote>\s*<h2>not a section/);
+  assert.equal(sections(`## Long\n\n### A\n\n${'word '.repeat(80)}\n\n### B\n\nShort.`)[0].rows, false);
+  assert.doesNotMatch(JSON.stringify(sections('## <img src=x>\n\n### <script>\n\na\n\n### b\n\n<b>')), /<(img|script|b)[ >]/);
+});
+
+const drawn = (blocks, kind = 'post') => {
+  const site = loadStarter(kind, kind === 'post' ? 'your-first-article' : 'about');
+  return page(site, site.item, clean(kind, { ...site.item.live, blocks }), 'https://example.com');
+};
+
+test('videos: only YouTube, and nothing is asked of it until someone presses play', () => {
+  for (const address of ['https://youtu.be/dQw4w9WgXcQ?si=x', 'youtube.com/watch?v=dQw4w9WgXcQ&t=1', 'https://m.youtube.com/watch?app=x&v=dQw4w9WgXcQ', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']) assert.equal(videoId(address), 'dQw4w9WgXcQ', address);
+  for (const bad of ['', 'https://vimeo.com/1', 'https://evil.example/youtu.be/dQw4w9WgXcQ', 'https://youtu.be/short', 'javascript:youtu.be/dQw4w9WgXcQ', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ']) assert.equal(videoId(bad), null, bad);
+  const html = drawn([{ type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ', caption: '<b>Bulbs.' }]);
+  assert.match(html, /<script src="\/assets\/video.js" defer>/);
+  assert.match(html, /&lt;b&gt;Bulbs\. Loads from YouTube/);
+  assert.doesNotMatch(html, /<iframe|ytimg/);
+  assert.doesNotMatch(drawn([]), /video\.js/);
+  assert.equal(problems('post', clean('post', { title: 'A', date: '2026-01-01', blocks: [{ type: 'video', url: 'https://vimeo.com/1' }] })).length, 1);
+});
+
+test('link previews: fill themselves in for an article here, and need a title for anywhere else', () => {
+  const own = drawn([{ type: 'preview', href: '/articles/second-article/' }]);
+  assert.match(own, /class="preview"><img[^>]*alt=""[^>]*><div><a href="\/articles\/second-article\/">A question people often ask you<\/a><p>Answer it once/);
+  assert.doesNotMatch(drawn([{ type: 'preview', href: 'javascript:x', title: 'x' }]), /class="preview"/);
+  const fix = blocks => problems('page', clean('page', { title: 'A', blocks })).length;
+  assert.equal(fix([{ type: 'preview', href: 'https://example.com' }]), 1);
+  assert.equal(fix([{ type: 'preview', href: '/articles/x/' }]), 0);
+});
+
+test('lists of articles on one page carry on from each other', () => {
+  const site = loadStarter('page', '');
+  const post = site.posts[0];
+  site.posts = Array.from({ length: 12 }, (_, n) => ({ ...post, id: `p${n}`, slug: `p${n}`, title: `Number ${n}.` }));
+  const html = page(site, site.item, clean('page', { title: 'Home', blocks: [{ type: 'featured', post: 'p2' }, { type: 'articles' }, { type: 'articles', heading: 'Older', list: 'titles' }] }), 'https://example.com');
+  assert.deepEqual([...html.matchAll(/Number (\d+)\./g)].map(match => Number(match[1])), [2, 0, 1, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(html.match(/See all articles/g).length, 1);
 });
 
 test('settings saved before there were layouts still open', () => {
   const old = clean('settings', { name: 'Sam' });
-  assert.deepEqual([old.menu, old.list], ['top', 'words']);
+  assert.deepEqual([old.layout, old.list], ['columns', 'words']);
+  assert.equal(clean('settings', { menu: 'side' }).layout, 'side');
+  assert.equal(clean('settings', { menu: 'top' }).layout, 'columns');
+  const earlier = clean('settings', { font: 'system', colours: { background: '#191a1c', text: '#ececec', link: '#ff8800' } });
+  assert.deepEqual([earlier.font, earlier.colours], ['system', { background: '#191a1c', text: '#ececec', link: '#ff8800', accent: '#ff8800' }]);
+  const kept = clean('page', { title: 'A', blocks: [{ type: 'quote', text: 'q' }, { type: 'gallery', pictures: [{ id: 'sample', w: 1, h: 1 }] }, { type: 'articles', heading: 'x' }] }).blocks;
+  assert.deepEqual([kept[0].size, kept[1].pictures[0].id, kept[1].caption, kept[2].list], ['large', 'sample', '', '']);
 });
 
 test('contrast', () => {

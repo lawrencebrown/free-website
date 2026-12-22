@@ -67,7 +67,8 @@ export async function load(db, kind, slug) {
     ...(kind === 'page' && !slug ? [db.prepare(STATE)] : [])
   ]);
   return {
-    settings: JSON.parse(settings.results[0].live), menu: menu.results,
+    // Settings saved by an earlier version don't have everything.
+    settings: clean('settings', JSON.parse(settings.results[0].live)), menu: menu.results,
     posts: posts.results.map(post => ({ ...post, picture: JSON.parse(post.picture ?? 'null') })),
     item: parse(item.results[0]),
     fresh: !!state && stateOf(state.results[0]) === 'new'

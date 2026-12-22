@@ -14,7 +14,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { KINDS, PALETTES } from '../public/admin/setup.js';
+import { FONTS, LAYOUTS } from '../public/admin/model.js';
+import { KINDS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 
 const OUT = '.wrangler/pictures';
 const SIZES = { phone: [375, 812], computer: [1280, 800] };
@@ -65,6 +66,11 @@ async function look(page, where, { picture } = {}) {
       return {
         across: document.documentElement.scrollWidth - wide,
         outside: [...document.body.querySelectorAll('*')].filter(node => visible(node) && node.getBoundingClientRect().right > wide + 1).slice(0, 3).map(name),
+        overlaps: [...document.querySelectorAll('main .block, main li, .site-header, .site-footer .frame')].flatMap(parent => {
+          const boxes = [...parent.children].filter(visible).map(node => [node, node.getBoundingClientRect()]);
+          return boxes.flatMap(([a, one], index) => boxes.slice(index + 1).filter(([, two]) =>
+            Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 1).map(([b]) => `${name(a)} and ${name(b)}`));
+        }).slice(0, 3),
         broken: [...document.images].filter(image => !image.naturalWidth).map(image => image.src),
         noAlt: [...document.images].filter(image => !image.hasAttribute('alt')).map(image => image.src),
         headings: document.querySelectorAll('h1').length,
@@ -74,6 +80,7 @@ async function look(page, where, { picture } = {}) {
     });
     const at = `${where}, ${size}`;
     expect(seen.across <= 0, at, `scrolls sideways by ${seen.across}px. ${seen.outside.join(', ')}`);
+    expect(!seen.overlaps.length, at, `parts on top of each other: ${seen.overlaps.join(', ')}`);
     expect(!seen.broken.length, at, `pictures that don't show: ${seen.broken.join(', ')}`);
     expect(!seen.noAlt.length, at, `pictures with no alt attribute: ${seen.noAlt.join(', ')}`);
     expect(seen.headings === 1, at, `${seen.headings} main headings`);
@@ -109,7 +116,7 @@ async function visit(page, url, where) {
 const next = page => page.locator('form button.primary').click();
 const title = (page, words) => page.getByRole('heading', { level: 1, name: words, exact: true }).waitFor();
 
-async function setup(page, url, kind, { menu, palette, font }) {
+async function setup(page, url, kind, { layout, palette, font }) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${url}/admin/#/setup`);
   await page.reload();
@@ -122,9 +129,9 @@ async function setup(page, url, kind, { menu, palette, font }) {
   await page.getByLabel(KINDS[kind].name).check();
   await next(page);
   await title(page, 'Your pages');
-  // One page has no menu, so it isn't asked about.
-  if (KINDS[kind].start.pages.length) await page.getByLabel(menu).check();
-  else expect(!await page.getByLabel('Along the top').isVisible(), `${page.engine} setup`, 'asks where the menu goes on a site with no menu');
+  // One page has only one layout, so it isn't asked about.
+  if (KINDS[kind].start.pages.length) await page.getByRole('radio', { name: LAYOUTS[layout].name }).check();
+  else expect(!await page.getByRole('radio', { name: LAYOUTS.side.name }).isVisible(), `${page.engine} setup`, 'asks for a layout on a site with one page');
   await next(page);
   await title(page, 'Your home page');
   await next(page);
@@ -133,7 +140,7 @@ async function setup(page, url, kind, { menu, palette, font }) {
   await page.getByLabel(palette, { exact: true }).check();
   await page.getByLabel(font, { exact: true }).check();
   await page.waitForTimeout(600);
-  if (kind === 'practice' && menu === 'Along the top') await look(page, `${page.engine} setup`);
+  if (kind === 'practice' && layout === 'columns') await look(page, `${page.engine} setup`);
   await next(page);
   await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
   await title(page, 'Pages');
@@ -187,6 +194,23 @@ async function write(page, url) {
   await page.getByRole('button', { name: 'Button', exact: true }).click();
   await page.getByLabel('Words on the button').fill(LONG.slice(0, 80));
   await page.getByLabel('Where it goes').fill('/about/');
+  const add = name => page.locator('.section', { hasText: 'Add to the page' }).getByRole('button', { name, exact: true }).click();
+  await add('Video');
+  await page.getByLabel('YouTube address').fill('https://vimeo.com/1');
+  await page.getByText('That isn’t the address of a YouTube video').waitFor();
+  await page.getByLabel('YouTube address').fill('https://youtu.be/dQw4w9WgXcQ');
+  for (const side of ['Left', 'Right']) {
+    await add('Picture beside text');
+    const part = page.locator('.blocks > li').last();
+    await part.getByRole('radio', { name: side }).check();
+    await part.getByRole('button', { name: 'Choose a picture' }).click();
+    await page.locator('dialog input[type=file]').setInputFiles(await makePicture(page, side === 'Left' ? 900 : 1200, side === 'Left' ? 1200 : 800));
+    await part.getByLabel('What the picture shows').fill('A test picture');
+    await part.getByRole('textbox', { name: 'Text' }).click();
+    await page.keyboard.type(`Beside the picture. ${LONG}`);
+  }
+  await add('Link preview');
+  await page.getByLabel('Where it goes').last().fill('/articles/second-article/');
   await settled(page);
   await look(page, `${where} editor`);
   await publish(page);
@@ -196,16 +220,16 @@ async function write(page, url) {
   other.engine = page.engine;
   await other.goto(page.url());
   await title(other, 'Edit article');
-  await page.getByLabel('Title', { exact: true }).fill(`${LONG} one`);
+  await page.getByLabel('Title', { exact: true }).first().fill(`${LONG} one`);
   await page.getByText('Saved. Not on the website yet.').waitFor();
-  await other.getByLabel('Title', { exact: true }).fill('The older tab');
+  await other.getByLabel('Title', { exact: true }).first().fill('The older tab');
   await other.getByRole('alert').getByText('changed in another tab').waitFor();
   expect(true, where, '');
   await other.close({ runBeforeUnload: false });
   await publish(page);
 
   // Words typed just before leaving must still be there.
-  await page.getByLabel('Title', { exact: true }).fill(`${LONG} two`);
+  await page.getByLabel('Title', { exact: true }).first().fill(`${LONG} two`);
   await page.getByRole('link', { name: 'Articles' }).first().click();
   await title(page, 'Articles');
   expect(await page.getByText(`${LONG} two`).count() > 0, where, 'the last words typed before leaving were lost');
@@ -214,9 +238,29 @@ async function write(page, url) {
   await title(page, 'Settings');
   await look(page, `${where} settings`);
 
+  // The settings show which colours are chosen, and changing them shows on the website.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect(await page.getByRole('radio', { name: 'Green' }).isChecked(), where, 'the settings don’t show the chosen colours');
+  await page.getByRole('radio', { name: 'Plum' }).check();
+  await page.getByRole('button', { name: 'Choose your own colours' }).click();
+  await page.getByLabel('Contact band').fill('#f4c84a');
+  expect(!await page.getByRole('radio', { name: 'Plum' }).isChecked(), where, 'a set of colours still looks chosen after one was changed');
+  await publish(page);
+
   const seen = await visit(page, url, where);
   expect([...seen].some(path => path.includes('donau')), where, 'the new article can’t be reached from the homepage');
   expect(!await page.evaluate(() => window.hacked), where, 'code typed by the owner ran');
+
+  // Nothing is asked of YouTube until someone presses play. The test answers for it.
+  const asked = [];
+  await page.route(/youtube|ytimg|google/, route => { asked.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' }); });
+  await page.goto(url + [...seen].find(path => path.includes('donau')));
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) === '#f4c84a', where, 'the owner’s own colour isn’t used');
+  expect(await page.locator('.preview a').innerText() === 'A question people often ask you', where, 'the link preview has no title');
+  expect(!asked.length, where, 'YouTube is asked for something before anyone presses play');
+  await page.getByRole('link', { name: 'Play video' }).click();
+  await page.frameLocator('iframe[title="Video"]').getByText('Player').waitFor();
+  expect(asked.length === 1 && asked[0].startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), where, `the video asked for ${asked}`);
 }
 
 await rm(OUT, { recursive: true, force: true });
@@ -253,16 +297,16 @@ await Promise.all(engines.map(async (engine, index) => {
 
     // Each kind of site, with a different menu, palette and typeface each time.
     const looks = Object.values(PALETTES).map(palette => palette.name);
-    const fonts = await page.evaluate(() => import('/admin/model.js').then(model => Object.values(model.FONTS)));
-    const plans = Object.keys(KINDS).flatMap((kind, index) => (KINDS[kind].start.pages.length ? ['Along the top', 'In a sidebar'] : ['Along the top']).map((menu, side) =>
-      ({ kind, menu, palette: looks[(index + side) % looks.length], font: fonts[(index + side) % fonts.length] })));
+    const fonts = TYPEFACES.map(name => FONTS[name]);
+    const plans = Object.keys(KINDS).flatMap(kind => (KINDS[kind].start.pages.length ? Object.keys(LAYOUTS) : ['columns']).map(layout => ({ kind, layout })))
+      .map((plan, index) => ({ ...plan, palette: looks[index % looks.length], font: fonts[index % fonts.length] }));
     for (const plan of plans) {
-      console.log(`${engine}: ${plan.kind}, ${plan.menu.toLowerCase()}, ${plan.palette.toLowerCase()}, ${plan.font}`);
+      console.log(`${engine}: ${plan.kind}, ${plan.layout}, ${plan.palette.toLowerCase()}, ${plan.font}`);
       await setup(page, site.url, plan.kind, plan);
-      await visit(page, site.url, `${engine} ${plan.kind} ${plan.menu === 'In a sidebar' ? 'sidebar' : 'top'}`);
+      await visit(page, site.url, `${engine} ${plan.kind} ${plan.layout}`);
     }
     console.log(`${engine}: awkward words and pictures`);
-    await setup(page, site.url, 'writing', { menu: 'In a sidebar', palette: looks[0], font: fonts[0] });
+    await setup(page, site.url, 'writing', { layout: 'journal', palette: looks[0], font: fonts[0] });
     await write(page, site.url);
 
     console.log(`${engine}: an article on a site set up without them`);

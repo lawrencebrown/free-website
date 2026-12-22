@@ -1,5 +1,5 @@
 // /api/* for the editing page (public/admin/).
-import { clean, FIXED, isPictureId, problems, slugify, tooBig } from '../public/admin/model.js';
+import { clean, FIXED, isPictureId, isSample, problems, slugify, tooBig } from '../public/admin/model.js';
 import { build, cleanAnswers, pageDoc } from '../public/admin/setup.js';
 import { hasKey, hasPassword, isSignedIn, keyMade, makeKey, MIN_PASSWORD, removeKey, signIn, signOut } from './auth.js';
 import { toHtml } from './markdown.js';
@@ -137,7 +137,7 @@ const isJpeg = bytes => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0
 async function picture(request, env, id, action, body, byKey) {
   const { method } = request;
   if (method === 'GET' && !id) return json({ pictures: await store.pictures(env.DB) });
-  if (!id || id === 'sample' || !isPictureId(id)) return fail(400, 'That isn’t a picture.');
+  if (!id || isSample(id) || !isPictureId(id)) return fail(400, 'That isn’t a picture.');
   if (method === 'GET' && !action) {
     const found = await store.pictureOf(env.DB, id);
     return found ? json(found) : fail(404, 'That picture isn’t here.');

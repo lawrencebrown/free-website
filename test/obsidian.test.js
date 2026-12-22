@@ -22,7 +22,8 @@ test('an article survives going to Obsidian and back', async () => {
     blocks: [
       { type: 'text', md: '## Heading\n\nWords with ==marks== and 5%% of %% and `==code== %%`.\n\n```js\n![[not a picture]]\n%% kept %%\n\n==x==\n```\n\n- One\n  - Two' },
       { type: 'picture', picture, caption: 'She said "hi" (twice)', size: 'wide' },
-      { type: 'picture', picture: { ...picture, id: 'sample', alt: '' }, caption: '', size: 'text' },
+      { type: 'picture', picture: { ...picture, id: 'sample', alt: '' }, caption: '', size: 'text' }, { type: 'picture', picture: { ...picture, id: 'sample-hands', alt: '' }, caption: '', size: 'text' },
+      { type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ', picture, caption: 'x' }, { type: 'preview', href: '/articles/x/', title: '', description: '', picture: null },
       { type: 'split', picture, md: 'Beside\n\n```\nx\n```', side: 'right' },
       { type: 'gallery', pictures: [picture, picture] }, { type: 'quote', text: 'One\nTwo', by: 'Me' },
       { type: 'button', label: 'Go', href: '/contact/' }, { type: 'articles', heading: '' }, { type: 'picture', picture: null, caption: '', size: 'text' }

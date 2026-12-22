@@ -1,62 +1,112 @@
 // Draws the public pages. The look is in public/assets/site.css.
-import { FONTS, link, pictureUrl } from '../public/admin/model.js';
-import { escape, toHtml } from './markdown.js';
+import { FONTS, isSample, link, pictureUrl, videoId, wordsOn } from '../public/admin/model.js';
+import { escape, sections, toHtml } from './markdown.js';
 import { pathOf } from './store.js';
 
 const formatDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 const time = date => (date ? `<time datetime="${date}">${formatDate.format(new Date(date))}</time>` : '');
 
+const WIDE = '(min-width: 1280px) 1152px, 100vw';
+const BESIDE = '(min-width: 1280px) 760px, (min-width: 960px) 62vw, 100vw';
+const SMALL = '(min-width: 960px) 172px, 80px';
+
 function img(picture, sizes, eager) {
   const { id, w, h, alt } = picture;
   const small = w >= h ? 800 : Math.round(800 * w / h);
-  const srcset = id === 'sample' || w <= small ? '' : ` srcset="${pictureUrl(id, 'small')} ${small}w, ${pictureUrl(id)} ${w}w" sizes="${sizes}"`;
+  const srcset = isSample(id) || w <= small ? '' : ` srcset="${pictureUrl(id, 'small')} ${small}w, ${pictureUrl(id)} ${w}w" sizes="${sizes}"`;
   return `<img src="${pictureUrl(id)}"${srcset} width="${w}" height="${h}" alt="${escape(alt)}"${eager ? '' : ' loading="lazy"'}>`;
 }
+/** A picture that is taller than wide gets less room, so it doesn't fill the screen. */
+const shape = picture => (picture.h > picture.w ? ' tall' : '');
 
 /** `list` is how the owner chose to show articles: 'words', 'titles' or 'pictures'. */
-const postList = (posts, level, list = 'words') => `<ul class="articles ${list}">${posts.map(post => `<li>
-${list === 'pictures' && post.picture ? img(post.picture, '(min-width: 720px) 512px, 100vw') : ''}<h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>
-${time(post.date)}${post.description && list !== 'titles' ? `<p>${escape(post.description)}</p>` : ''}</li>`).join('\n')}</ul>`;
+const postList = (posts, level, list) => `<ul class="articles ${list}">${posts.map(post => `<li>
+<div><h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>${post.description && list !== 'titles' ? `<p>${escape(post.description)}</p>` : ''}</div>
+${time(post.date)}${list === 'pictures' && post.picture ? img(post.picture, SMALL) : ''}</li>`).join('\n')}</ul>`;
+const MOST = { words: 3, titles: 6, pictures: 4 };
 
 const featuredIn = (item, posts) => posts.find(post => post.id === item.post) ?? posts[0];
 
-function block(item, { posts, settings }, index, blocks) {
+function button(item) {
+  const href = link(item.href);
+  return href && item.label ? `<p class="action"><a class="button" href="${escape(href)}">${escape(item.label)}</a></p>` : '';
+}
+
+/** One part of a page. `after` is a button that goes under its words. */
+function block(item, { posts, settings, menu, shown, isPost }, index, blocks, after = '') {
   const eager = index < 2;
+  const caption = words => (words ? `<figcaption>${escape(words)}</figcaption>` : '');
   switch (item.type) {
-    case 'text': return item.md.trim() ? `<div class="block prose">${toHtml(item.md)}</div>` : '';
+    case 'text': {
+      if (!item.md.trim()) return after && `<div class="block">${after}</div>`;
+      if (isPost) {
+        let html = toHtml(item.md);
+        // The first paragraph is larger, unless it is long or the only one.
+        if (blocks.find(other => other.type === 'text') === item && plain(html.split('</p>')[0]).length <= 280) html = html.replace(/^<p>(?=[\s\S]*?<\/p>\s*<)/, '<p class="lead">');
+        return `<div class="block"><div class="prose">${html}${after}</div></div>`;
+      }
+      const parts = sections(item.md);
+      return parts.map(({ heading, html, rows }, at) => {
+        const words = html + (at === parts.length - 1 ? after : '');
+        return heading ? `<section class="block named${rows ? ' has-rows' : ''}">${heading}${words && `<div class="${rows ? 'with-rows' : 'prose'}">${words}</div>`}</section>`
+          : `<div class="block"><div class="prose">${words}</div></div>`;
+      }).join('\n');
+    }
     case 'picture': return item.picture ? `<figure class="block picture ${item.size}">${
-      img(item.picture, item.size === 'wide' ? '(min-width: 1120px) 1056px, 100vw' : '(min-width: 720px) 640px, 100vw', eager)
-    }${item.caption ? `<figcaption>${escape(item.caption)}</figcaption>` : ''}</figure>` : '';
+      img(item.picture, item.size === 'wide' ? WIDE : BESIDE, eager)}${caption(item.caption)}</figure>` : '';
     case 'split': {
-      const words = item.md.trim() ? `<div class="prose">${toHtml(item.md)}</div>` : '';
-      if (!item.picture) return words && `<div class="block">${words}</div>`;
-      return `<div class="block split picture-${item.side}"><figure>${img(item.picture, '(min-width: 720px) 512px, 100vw', eager)}</figure>${words}</div>`;
+      const words = item.md.trim() || after ? `<div class="prose">${toHtml(item.md)}${after}</div>` : '';
+      if (!item.picture) return words && `<div class="block${item.tint ? ' tint' : ''}">${words}</div>`;
+      return `<div class="block split picture-${item.side}${item.tint ? ' tint' : shape(item.picture)}"><figure>${img(item.picture, item.tint ? '(min-width: 960px) 368px, 100vw' : BESIDE, eager)}</figure>${words}</div>`;
     }
-    case 'gallery': return item.pictures.length ? `<ul class="block gallery">${item.pictures.map(picture =>
-      `<li><a href="${pictureUrl(picture.id)}">${img(picture, '(min-width: 720px) 336px, 50vw', eager)}</a></li>`).join('')}</ul>` : '';
-    case 'quote': return item.text.trim() ? `<figure class="block quote"><blockquote><p>${escape(item.text).replace(/\n/g, '<br>')}</p></blockquote>${
-      item.by ? `<figcaption>${escape(item.by)}</figcaption>` : ''}</figure>` : '';
-    case 'button': {
-      const href = link(item.href);
-      return href && item.label ? `<p class="block"><a class="button" href="${escape(href)}">${escape(item.label)}</a></p>` : '';
-    }
+    case 'gallery': return item.pictures.length ? `<figure class="block gallery${['', ' one', ' two'][item.pictures.length] ?? ''}"><ul>${item.pictures.map(picture =>
+      `<li><a href="${pictureUrl(picture.id)}">${img(picture, item.pictures.length === 1 ? BESIDE : '(min-width: 960px) 368px, 50vw', eager)}</a></li>`).join('')}</ul>${caption(item.caption)}</figure>` : '';
+    case 'quote': return item.text.trim() ? `<figure class="block quote ${item.size === 'small' ? 'small' : 'large'}"><blockquote><p>${escape(item.text).replace(/\n/g, '<br>')}</p></blockquote>${caption(item.by)}</figure>` : '';
+    case 'button': return button(item) && `<div class="block">${button(item)}</div>`;
     case 'articles': {
-      // An article that is featured on the same page isn't listed twice.
-      const shown = blocks.filter(other => other.type === 'featured').map(other => featuredIn(other, posts));
-      const rest = posts.filter(post => !shown.includes(post)).slice(0, settings.list === 'pictures' ? 4 : 3);
-      return rest.length ? `<section class="block">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}${
-        postList(rest, item.heading ? 3 : 2, settings.list)}</section>` : '';
+      const list = item.list || settings.list;
+      const left = posts.filter(post => !shown.has(post));
+      const some = left.slice(0, MOST[list]);
+      if (!some.length) return '';
+      for (const post of some) shown.add(post);
+      const more = left.length > some.length && !blocks.slice(index + 1).some(other => other.type === 'articles') ? '<p><a href="/articles/">See all articles</a></p>' : '';
+      return `<section class="block list${item.heading ? ' named' : ''}">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}<div>${
+        postList(some, item.heading ? 3 : 2, list)}${more}</div></section>`;
     }
     case 'featured': {
       const post = featuredIn(item, posts);
       if (!post) return '';
       const level = item.heading ? 3 : 2;
-      const text = `<div><h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>
-${time(post.date)}${post.description ? `<p>${escape(post.description)}</p>` : ''}</div>`;
-      return `<section class="block featured">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}${
-        post.picture ? `<div class="split"><figure>${img(post.picture, '(min-width: 720px) 512px, 100vw', eager)}</figure>${text}</div>` : text}</section>`;
+      return `<section class="block featured${item.heading ? ' named' : ''}">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}${
+        post.picture ? `<figure>${img(post.picture, BESIDE, eager)}</figure>` : ''}<div><h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>${
+        post.description ? `<p>${escape(post.description)}</p>` : ''}${time(post.date)}</div></section>`;
+    }
+    case 'video': {
+      const id = videoId(item.url);
+      // Nothing is asked of YouTube until someone presses play (public/assets/video.js). Without scripts it is a plain link.
+      return id ? `<figure class="block video"><div class="player${item.picture ? '' : ' empty'}">${item.picture ? img(item.picture, BESIDE, eager) : ''}<a class="button" href="https://www.youtube.com/watch?v=${id}" data-video="${id}">Play video</a></div><figcaption>${
+        item.caption ? `${escape(item.caption.replace(/[.!?]$/, ''))}. ` : ''}Loads from YouTube when you press play.</figcaption></figure>` : '';
+    }
+    case 'preview': {
+      const href = link(item.href);
+      const slug = /^\/articles\/([^/?#]+)/.exec(href ?? '')?.[1];
+      const post = slug && posts.find(entry => entry.slug === slug);
+      const title = item.title || post?.title || menu.find(entry => pathOf('page', entry.slug) === href)?.title;
+      const picture = item.picture ?? post?.picture;
+      const description = item.description || post?.description;
+      return href && title ? `<div class="block"><div class="preview">${picture ? img({ ...picture, alt: '' }, '144px', eager) : ''}<div><a href="${escape(href)}">${escape(title)}</a>${
+        description ? `<p>${escape(description)}</p>` : ''}</div></div></div>` : '';
     }
   }
+}
+
+/** All the parts. A button straight after words belongs with them. */
+function draw(blocks, site, isPost) {
+  // An article that is featured on this page isn't listed as well.
+  const shown = new Set(blocks.filter(item => item.type === 'featured').map(item => featuredIn(item, site.posts)));
+  const joins = index => blocks[index].type === 'button' && ['text', 'split'].includes(blocks[index - 1]?.type);
+  return blocks.map((item, index) => (joins(index) ? ''
+    : block(item, { ...site, shown, isPost }, index, blocks, blocks[index + 1] && joins(index + 1) ? button(blocks[index + 1]) : ''))).filter(Boolean).join('\n');
 }
 
 const plain = html => html.replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -73,22 +123,25 @@ export function layout(site, { title, description = '', path, body, picture, art
   const { settings, menu } = site;
   const isHome = path === '/';
   const share = picture ?? settings.picture;
-  const nav = menu.map(page => {
+  // The name of the site already leads home.
+  const pages = menu.filter(page => page.id !== 'home');
+  const nav = pages.map(page => {
     const href = pathOf('page', page.slug);
     const here = path === href || (page.id === 'articles' && path?.startsWith('/articles/'));
     return `<li><a href="${href}"${here ? ` aria-current="${path === href ? 'page' : 'true'}"` : ''}>${escape(page.title)}</a></li>`;
   }).join('');
-  const side = settings.menu === 'side';
+  const { layout: look } = settings;
+  const font = settings.font in FONTS ? settings.font : 'geist';
   const phone = settings.phone && link(`tel:${settings.phone.replace(/\(0\)|[^\d+]/g, '')}`);
   const email = settings.email && link(settings.email);
   const contact = [
-    email && `<li><a href="${escape(email)}">${escape(settings.email)}</a></li>`,
+    email && `<li class="email"><a href="${escape(email)}">${escape(settings.email)}</a></li>`,
     settings.phone && `<li>${phone ? `<a href="${escape(phone)}">${escape(settings.phone)}</a>` : escape(settings.phone)}</li>`,
     ...settings.links.map(item => link(item.href) && `<li><a href="${escape(link(item.href))}">${escape(item.label)}</a></li>`)
   ].filter(Boolean).join('');
   const fullTitle = isHome ? settings.name : `${title} – ${settings.name}`;
   return `<!doctype html>
-<html lang="en" data-font="${settings.font in FONTS ? settings.font : 'system'}">
+<html lang="en" data-font="${font}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -103,24 +156,25 @@ ${path ? `<meta property="og:url" content="${origin}${path}">` : ''}
 ${share ? `<meta property="og:image" content="${origin}${pictureUrl(share.id)}">\n<meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="icon" href="data:,">
 <link rel="alternate" type="application/rss+xml" title="${escape(settings.name)}" href="/feed.xml">
+${['geist', 'inter'].includes(font) ? `<link rel="preload" href="/assets/fonts/${font}-latin.woff2" as="font" type="font/woff2" crossorigin>` : ''}
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/theme.css?${themeKey(settings)}">
-</head>
-<body${side ? ' class="side"' : ''}>
+${body.includes(' data-video=') ? '<script src="/assets/video.js" defer></script>\n' : ''}</head>
+<body class="${look}${isHome ? ' home' : ''}${article ? ' article' : ''}">
 <a class="skip" href="#main">Skip to content</a>
 ${fresh ? '<div class="notice"><div class="frame"><p>Your website is online. Next, choose its pages and how it looks.</p><a class="button" href="/admin/">Set up my website</a></div></div>' : ''}
 <header class="frame site-header">
 <a class="site-name" href="/">${escape(settings.name)}</a>
-${side && settings.description && !saidAbove ? `<p>${escape(settings.description)}</p>` : ''}
-${menu.some(entry => entry.id !== 'home') ? `<nav aria-label="Main"><ul>${nav}</ul></nav>` : ''}
+${look === 'side' && settings.description && !saidAbove ? `<p>${escape(settings.description)}</p>` : ''}
+${nav ? `<nav aria-label="Main"><ul>${nav}</ul></nav>` : ''}
 </header>
-<main id="main" class="frame" tabindex="-1">
+<main id="main" tabindex="-1">
 ${body}
 </main>
-<footer class="frame site-footer">
-${contact ? `<ul>${contact}</ul>` : ''}
+${contact || settings.footer ? `<footer class="site-footer"><div class="frame">
+${contact ? `<h2>Contact</h2>\n<ul>${contact}</ul>` : ''}
 ${settings.footer ? `<p>${escape(settings.footer)}</p>` : ''}
-</footer>
+</div></footer>` : ''}
 </body>
 </html>
 `;
@@ -131,13 +185,13 @@ export function page(site, item, doc, origin, options = {}) {
   const isPost = item.kind === 'post';
   const isHome = item.id === 'home';
   const heading = `<h1>${escape(doc.heading || doc.title)}</h1>`;
-  const blocks = doc.blocks.map((entry, index) => block(entry, site, index, doc.blocks)).join('\n');
-  const lead = isPost && doc.picture ? `<figure class="block picture wide">${img(doc.picture, '(min-width: 1120px) 1056px, 100vw', true)}</figure>` : '';
+  const blocks = draw(doc.blocks, site, isPost);
+  const lead = isPost && doc.picture ? `<figure class="block picture main${shape(doc.picture)}">${img(doc.picture, site.settings.layout === 'journal' ? WIDE : BESIDE, true)}</figure>` : '';
   const index = item.id === 'articles'
-    ? (site.posts.length ? postList(site.posts, 2, site.settings.list) : '<p>There are no articles yet.</p>') : '';
+    ? `<div class="block list"><div>${site.posts.length ? postList(site.posts, 2, site.settings.list) : '<p>There are no articles yet.</p>'}</div></div>` : '';
   const body = isPost
-    ? `<article><header class="page-title">${heading}${time(doc.date)}</header>${lead}${blocks}</article>`
-    : `<header class="page-title">${heading}</header>${blocks}${index}`;
+    ? `<article><header class="block page-title">${heading}${time(doc.date)}</header>${lead}${blocks}</article>`
+    : `<header class="block page-title">${heading}</header>${blocks}${index}`;
   const first = doc.picture ?? doc.blocks.find(entry => entry.picture)?.picture ?? doc.blocks.find(entry => entry.pictures?.length)?.pictures[0];
   return layout(site, {
     title: doc.title, description: describe(doc, site.settings, isHome), path: pathOf(item.kind, item.slug ?? doc.slug),
@@ -149,12 +203,14 @@ export function page(site, item, doc, origin, options = {}) {
 
 export const missing = (site, origin) => layout(site, {
   title: 'Page not found', path: null, origin, noindex: true,
-  body: '<header class="page-title"><h1>Page not found</h1></header><p><a href="/">Go to the home page</a></p>'
+  body: '<header class="block page-title"><h1>Page not found</h1></header><div class="block"><p><a href="/">Go to the home page</a></p></div>'
 });
 
-const themeKey = ({ colours }) => Object.values(colours).join('').replace(/#/g, '');
-export const theme = ({ colours }) =>
-  `:root { --background: ${colours.background}; --text: ${colours.text}; --link: ${colours.link}; }\n`;
+const themeKey = ({ colours: { background, text, link, accent } }) => [background, text, link, accent].join('').replace(/#/g, '');
+export const theme = ({ colours }) => {
+  const { background, text, link, accent } = colours;
+  return `:root { --background: ${background}; --text: ${text}; --link: ${link}; --on-link: ${wordsOn(link, colours)}; --accent: ${accent}; --on-accent: ${wordsOn(accent, colours)}; }\n`;
+};
 
 export function feed({ settings, posts }, origin) {
   const items = posts.slice(0, 30).map(post => {

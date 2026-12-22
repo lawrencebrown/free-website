@@ -27,7 +27,9 @@ Words, pictures, page order, colours and typeface are changed at `/admin/` on th
 | --- | --- |
 | `src/index.js` | Addresses, security headers, pictures |
 | `src/render.js` | The HTML of the public pages |
-| `public/assets/site.css` | The look of the public pages |
+| `public/assets/site.css` | The look of the public pages. `DESIGN.md` explains the grid and the colours |
+| `public/assets/fonts/`, `samples/` | The typefaces, and the photos on a new site |
+| `public/assets/video.js` | Loads a YouTube video when someone presses play. The only script on the public pages |
 | `src/store.js` | The database: tables, drafts, publishing, backup |
 | `src/api.js`, `src/auth.js` | What the editing page calls, and signing in |
 | `src/markdown.js` | Markdown to safe HTML |
@@ -46,6 +48,6 @@ To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model
 - **A save never overwrites a newer one.** Every change sends the `rev` it was made from.
 - **The Obsidian key stays limited.** `allowed()` in `src/api.js` lists all it can do. Nothing else on the site may depend on Obsidian.
 - **No account details in the repository.** Leave database ids and secrets out of a copy that will be shared. Cloudflare may add ids to the owner's own copy. Leave those in place.
-- **Private and light for visitors.** No trackers, cookies, web fonts or scripts from other sites unless the owner asks for one and knows what it means.
+- **Private and light for visitors.** No trackers, cookies, fonts or scripts from other sites unless the owner asks for one and knows what it means.
 
 If this checkout has a `.beads/` folder, track work with `bd` (run `bd prime`).

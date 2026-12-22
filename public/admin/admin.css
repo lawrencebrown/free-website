@@ -114,6 +114,14 @@ dialog .title-row { margin-bottom: 16px; }
 .pick input { flex: none; margin-top: 2px !important; }
 .pick .hint { display: block; color: var(--quiet); }
 
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 88px)); gap: 16px; margin-top: 8px; }
+.swatches label { position: relative; display: grid; gap: 8px; color: var(--quiet); cursor: pointer; }
+.swatches input { position: absolute; inset: 0 0 auto; width: 100% !important; height: 56px !important; opacity: 0; cursor: pointer; }
+.swatch { display: grid; grid-template-columns: 2fr 1fr 1fr; height: 56px; overflow: hidden; border: 1px solid var(--control); border-radius: 4px; }
+.swatches label:hover, .swatches label:has(:checked) { color: var(--text); }
+.swatches :checked + .swatch { outline: 2px solid var(--text); outline-offset: 2px; }
+.swatches :focus-visible + .swatch { outline: 2px solid var(--text); outline-offset: 4px; }
+
 .setup { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 48px; max-width: 1392px; min-height: 100vh; margin-inline: auto; padding: 32px 24px; }
 .setup form { display: grid; align-content: start; gap: 24px; }
 .setup .actions .link { margin-left: auto; }
@@ -132,5 +140,6 @@ dialog .title-row { margin-bottom: 16px; }
   .bar .status { flex: 1 0 100%; order: 1; }
   .bar .primary { margin-left: auto; }
   button, .plain, .block-head button, .tools button, input:not([type=checkbox], [type=radio], [type=file]), textarea { min-height: 44px; }
+  button, .plain, .block-head button, .tools button { min-width: 44px; }
 }
 h1:focus { outline: none; }

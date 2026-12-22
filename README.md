@@ -6,7 +6,7 @@ You get:
 
 - The pages you choose, such as About, Services, Work, Articles and Contact. You can rename, reorder, add or remove them later.
 - A menu along the top or in a sidebar, and a home page with the parts you pick.
-- Text, pictures, pictures beside text, galleries, quotes and buttons to build pages from.
+- Text, pictures, pictures beside text, galleries, quotes, buttons, YouTube videos and link previews to build pages from.
 - An editing page at `/admin/`. Your changes stay private until you select **Publish**. Then they are live at once.
 - No adverts, no cookies for your visitors and no tracking.
 
@@ -39,12 +39,12 @@ That is your website. Its address ends in `workers.dev`. Bookmark it.
 ### 3. Make it yours
 
 1. Open your website and select **Set up my website** at the top. Sign in with your password. The editing page is at your address with `/admin/` on the end, so bookmark that too.
-2. Answer a few questions: what the site is for, which pages you want, where the menu goes, what is on the home page, and the colours. You see your website change as you choose. Select **Create my website** at the end.
+2. Answer a few questions: what the site is for, which pages you want, the layout, what is on the home page, and the colours. You see your website change as you choose. Select **Create my website** at the end.
 3. Open **Pages**, then **Home**. The sample words say what to write. Change them, choose a picture and select **Publish**.
 4. Do the same for the other pages, and for **Articles** if you chose them.
 5. Open **Settings** to add your phone number and links, then select **Publish**.
 
-You can go through the questions again until you change something. After that, the menu, article list and colours are in **Settings**, and **New page** offers the same ready-made pages.
+You can go through the questions again until you change something. After that, the layout, article list, colours and typeface are in **Settings**, and **New page** offers the same ready-made pages.
 
 Search engines can't list the site while you work on it. When it is ready, open **Settings**, tick **Let Google and other search engines show this site**, and publish.
 

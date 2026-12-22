@@ -21,12 +21,14 @@ const ANY_PICTURE = new RegExp(`${EMBED.source}|${IMAGE.source}`, 'g');
 const HIGHLIGHT = /(?<![\w=\\/&?])==(?=[^\s=])([^\n]*?[^\s=])==(?![\w=])/g;
 const TABLE = /^[ \t>]*\|?[^\n]*\|[^\n]*\n(?=[^\n]*\|)[ \t>]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/m;
 const NOTE_LINK = /(?<![!\\])\[((?:\\.|[^\]\\])*)\]\((?:<([^>\n]*\.md)(?:#[^>\n]*)?>|(?![a-z][a-z\d+.-]*:)([^\s()]*\.md)(?:#[^\s()]*)?)\)/gi;
-const BLOCKS = ['text', 'picture', 'split', 'gallery', 'quote', 'button', 'articles', 'featured'];
-const ON_SITE = /^https?:\/\/[^/]+(?:\/pictures\/([0-9a-f]{32})\/(?:large|small)|\/assets\/(sample)\.png)(?:#(\d+)x(\d+)(-wide)?)?$/;
+const BLOCKS = ['text', 'picture', 'split', 'gallery', 'quote', 'button', 'articles', 'featured', 'video', 'preview'];
+const ON_SITE = /^https?:\/\/[^/]+(?:\/pictures\/([0-9a-f]{32})\/(?:large|small)|\/assets\/(sample)\.png|\/assets\/samples\/([a-z]+)\.webp)(?:#(\d+)x(\d+)(-wide)?)?$/;
 
 const line = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const unescape = value => value.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 const escape = value => value.replace(/[\\[\]|"*_`<$=%]/g, '\\$&');
+
+const addressOf = id => (id === 'sample' ? '/assets/sample.png' : id.startsWith('sample-') ? `/assets/samples/${id.slice(7)}.webp` : `/pictures/${id}/large`);
 
 /** One picture written in Markdown: { alt, caption, wide } and `id, w, h` if it is on the website, or `file` if it is in the vault. */
 function readPicture(source) {
@@ -41,7 +43,7 @@ function readPicture(source) {
   const caption = line(unescape(image[3] ?? ''));
   const address = image[2].replace(/^<|>$/g, '');
   const site = address.match(ON_SITE);
-  if (site) return { id: site[1] ?? site[2], w: Number(site[3]) || 1, h: Number(site[4]) || 1, alt, caption, wide: !!site[5] };
+  if (site) return { id: site[1] ?? site[2] ?? `sample-${site[3]}`, w: Number(site[4]) || 1, h: Number(site[5]) || 1, alt, caption, wide: !!site[6] };
   if (/^[a-z][a-z\d+.-]*:/i.test(address)) throw new Error(`Save this picture in your vault first, then add it to the note: ${address}`);
   let file = unescape(address);
   try { file = decodeURIComponent(file); } catch { /* it has a % of its own */ }
@@ -71,7 +73,7 @@ function short(name, words, most) {
 const property = (name, value, most) => short(name, line(withoutComments(String(value ?? ''))), most);
 
 const writePicture = (site, picture, caption = '', wide = false) =>
-  `![${escape(picture.alt)}](${site}${picture.id === 'sample' ? '/assets/sample.png' : `/pictures/${picture.id}/large`}#${picture.w}x${picture.h}${wide ? '-wide' : ''}${caption ? ` "${escape(caption)}"` : ''})`;
+  `![${escape(picture.alt)}](${site}${addressOf(picture.id)}#${picture.w}x${picture.h}${wide ? '-wide' : ''}${caption ? ` "${escape(caption)}"` : ''})`;
 
 /**
  * The website's version of a note. `upload(file)` gives { id, w, h } for a picture in the vault,

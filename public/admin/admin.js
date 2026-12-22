@@ -1,8 +1,8 @@
 // The editing page. Every page, article and the settings is edited as one document ("item"):
 // changes save as a private draft as you type, and Publish makes the draft live.
-import { BLOCKS, clean, COLOURS, contrast, FIXED, FONTS, link, MAX_GALLERY, pictureUrl, slugify } from './model.js';
+import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, MAX_GALLERY, pictureUrl, slugify, videoId } from './model.js';
 import { toMarkdown } from './markdown.js';
-import { cleanAnswers, FIRST, HOME, KINDS, LISTS, MENUS, OPENINGS, pageDoc, PAGES, PALETTES } from './setup.js';
+import { cleanAnswers, FIRST, HOME, KINDS, LISTS, OPENINGS, pageDoc, PAGES, PALETTES, TYPEFACES } from './setup.js';
 import { zip } from './zip.js';
 
 const app = document.getElementById('app');
@@ -102,6 +102,20 @@ function pick(label, options, value, onchange, many) {
       onchange: event => { if (!many) return onchange(key); chosen[event.target.checked ? 'add' : 'delete'](key); onchange([...chosen]); }
     }), h('span', {}, option.name, option.hint && h('span', { class: 'hint small', id }, option.hint)));
   }));
+}
+/** The sets of colours, shown as small patches: the contact band, a quiet shade and the page. */
+function swatches(value, onchange) {
+  const name = `choice-${++fieldCount}`;
+  return h('fieldset', {}, h('legend', { class: 'label' }, 'Colours'), h('div', { class: 'swatches' }, Object.entries(PALETTES).map(([key, option]) => {
+    const { background, link, accent } = option.colours;
+    const parts = [accent, `color-mix(in srgb, ${link} 8%, ${background})`, background].map(colour => {
+      const part = h('span');
+      part.style.background = colour;
+      return part;
+    });
+    return h('label', {}, h('input', { type: 'radio', name, value: key, checked: key === value, onchange: () => onchange(key) }),
+      h('span', { class: 'swatch', 'aria-hidden': 'true' }, parts), option.name);
+  })));
 }
 const formatDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const formatTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -229,7 +243,7 @@ async function listScreen(kind) {
     };
     return h('li', {},
       h('a', { href: `#/edit/${item.id}` }, h('span', { class: 'name' }, item.title || 'No title'),
-        h('span', { class: 'state' }, isPost && item.date ? `${formatDate.format(new Date(`${item.date}T12:00`))} – ` : '', stateOf(item), item.isLive && !isPost && !item.inMenu ? ', not in the menu' : '')),
+        h('span', { class: 'state' }, isPost && item.date ? `${formatDate.format(new Date(`${item.date}T12:00`))} – ` : '', stateOf(item), item.isLive && !isPost && !item.inMenu && item.id !== 'home' ? ', not in the menu' : '')),
       !isPost && h('div', { class: 'moves' },
         h('button', { class: 'link up', disabled: index === 0, 'aria-label': `Move ${item.title} up`, onclick: move(-1) }, 'Up'),
         h('button', { class: 'link down', disabled: index === found.length - 1, 'aria-label': `Move ${item.title} down`, onclick: move(1) }, 'Down')));
@@ -408,7 +422,8 @@ async function editScreen(id) {
       !fixed && field('Address', doc.slug, value => { doc.slug = value; touch(); }, {
         maxlength: 72, hint: `${base}${doc.slug || slugify(doc.title)}/${item.live ? '  Old links will still work if you change it.' : ''}`
       }),
-      !isPost && check('Show in the menu', doc.inMenu, value => { doc.inMenu = value; touch(); }),
+      // The name of the site is the way back to the home page.
+      !isPost && id !== 'home' && check('Show in the menu', doc.inMenu, value => { doc.inMenu = value; touch(); }),
       h('div', { class: 'actions' },
         h('button', { onclick: versions }, 'Earlier versions'),
         item.live && h('button', { onclick: async () => { if (await ask('Undo your changes?', 'This goes back to what is on the website now.', 'Undo changes')) replace('/discard'); } }, 'Undo changes'),
@@ -491,7 +506,7 @@ async function blockList(doc, touch) {
       touch();
     };
     const remove = async () => {
-      const empty = !(block.md || block.text || block.picture || block.pictures?.length || block.label);
+      const empty = !(block.md || block.text || block.picture || block.pictures?.length || block.label || block.url || block.href || block.title);
       if (!empty && !await ask(`Remove this ${name.toLowerCase()}?`, null, 'Remove')) return;
       const next = node.nextElementSibling ?? node.previousElementSibling;
       doc.blocks.splice(place(), 1);
@@ -520,22 +535,34 @@ async function blockList(doc, touch) {
     switch (block.type) {
       case 'text': return words(start.get(block) ?? '', set('md'));
       case 'split': return [pictureField('Picture', block, 'picture', touch),
-        choices('Picture goes on the', { left: 'Left', right: 'Right' }, block.side, set('side')), words(start.get(block) ?? '', set('md'))];
+        choices('Picture goes on the', { left: 'Left', right: 'Right' }, block.side, set('side')),
+        check('On a tinted band', block.tint, set('tint')), words(start.get(block) ?? '', set('md'))];
       case 'picture': return [pictureField('Picture', block, 'picture', touch), field('Caption', block.caption, set('caption'), { maxlength: 300 }),
-        choices('Width', { text: 'As wide as the text', wide: 'As wide as the page' }, block.size, set('size'))];
-      case 'gallery': return galleryField(block, touch);
-      case 'quote': return [field('Quote', block.text, set('text'), { rows: 3, maxlength: 2000 }), field('Who said it', block.by, set('by'), { maxlength: 300 })];
+        choices('Width', { text: 'In line with the text', wide: 'As wide as the page' }, block.size, set('size'))];
+      case 'gallery': return [galleryField(block, touch), field('Caption', block.caption, set('caption'), { maxlength: 300 })];
+      case 'quote': return [field('Quote', block.text, set('text'), { rows: 3, maxlength: 2000 }), field('Who said it', block.by, set('by'), { maxlength: 300 }),
+        choices('Size', { large: 'Large', small: 'Small, set in from the edge' }, block.size, set('size'))];
       case 'button': return [field('Words on the button', block.label, set('label'), { maxlength: 80 }),
         field('Where it goes', block.href, set('href'), { maxlength: 2000, inputmode: 'url', autocapitalize: 'off', hint: 'A web address, an email address, or a page here such as /contact/' })];
-      case 'articles': return [field('Heading', block.heading, set('heading'), { maxlength: 300, hint: 'Shows your newest articles. It updates by itself.' })];
+      case 'articles': return [field('Heading', block.heading, set('heading'), { maxlength: 300, hint: 'Shows your newest articles. It updates by itself. A second list on the same page carries on where the first stops.' }),
+        choices('Show', { '': 'As chosen in Settings', titles: 'Titles only' }, block.list, set('list'))];
       case 'featured': return [field('Heading', block.heading, set('heading'), { maxlength: 300 }), articleField(block, touch)];
+      case 'video': {
+        const note = h('p', { class: 'hint small', role: 'status' });
+        const look = () => { note.textContent = !block.url || videoId(block.url) ? '' : 'That isn’t the address of a YouTube video. Open the video, select Share, and copy the address.'; };
+        look();
+        return [field('YouTube address', block.url, value => { set('url')(value); look(); }, { maxlength: 2000, inputmode: 'url', autocapitalize: 'off', hint: 'Such as https://youtu.be/ and the letters after it. Nothing loads from YouTube until someone presses play.' }), note,
+          field('Caption', block.caption, set('caption'), { maxlength: 300 }), pictureField('Picture shown before it plays', block, 'picture', touch)];
+      }
+      case 'preview': return [field('Where it goes', block.href, set('href'), { maxlength: 2000, inputmode: 'url', autocapitalize: 'off', hint: 'A web address, or a page here such as /contact/. For one of your articles you can leave the rest empty.' }),
+        field('Title', block.title, set('title'), { maxlength: 200 }), field('Description', block.description, set('description'), { maxlength: 300 }), pictureField('Picture', block, 'picture', touch)];
     }
   }
 
   const blank = {
-    text: { md: '' }, picture: { picture: null, caption: '', size: 'text' }, split: { picture: null, side: 'right', md: '' },
-    gallery: { pictures: [] }, quote: { text: '', by: '' }, button: { label: '', href: '' }, articles: { heading: 'Latest articles' },
-    featured: { heading: 'Featured', post: '' }
+    text: { md: '' }, picture: { picture: null, caption: '', size: 'text' }, split: { picture: null, side: 'right', tint: false, md: '' },
+    gallery: { pictures: [], caption: '' }, quote: { text: '', by: '', size: 'large' }, button: { label: '', href: '' }, articles: { heading: 'Latest articles', list: '' },
+    featured: { heading: 'Featured', post: '' }, video: { url: '', picture: null, caption: '' }, preview: { href: '', title: '', description: '', picture: null }
   };
   const adder = h('div', { class: 'section' }, h('h2', {}, 'Add to the page'), h('div', { class: 'actions' },
     Object.entries(BLOCKS).map(([type, name]) => h('button', {
@@ -581,6 +608,9 @@ async function setupScreen() {
   const { setup, answers: last } = await api('GET', 'setup');
   const answers = { ...structuredClone(FIRST), ...last };
   try { Object.assign(answers, JSON.parse(sessionStorage.getItem(ANSWERS))); } catch { /* use the last ones */ }
+  // Answers kept from before the site was updated can name choices that are gone.
+  Object.assign(answers, cleanAnswers(answers), { email: answers.email });
+  if (!(TYPEFACES.includes(answers.font))) answers.font = FIRST.font;
   let step = 0;
   if (!setup) {
     screen('', h('main', { class: 'frame' }, h('div', { class: 'stack' }, h('h1', {}, 'The setup is finished'),
@@ -632,16 +662,16 @@ async function setupScreen() {
       change();
     })] },
     { title: 'Your pages', draw: () => {
-      const menu = pick('Where the menu goes', MENUS, answers.menu, set('menu'));
-      const fits = () => { menu.hidden = !answers.pages.length; };
+      const layout = pick('Layout', LAYOUTS, answers.layout, set('layout'));
+      const fits = () => { layout.hidden = !answers.pages.length; };
       fits();
-      return [pick('Home is always there. Which others do you want?', PAGES, answers.pages, value => { set('pages')(value); fits(); }, true), menu];
+      return [pick('Home is always there. Which others do you want?', PAGES, answers.pages, value => { set('pages')(value); fits(); }, true), layout];
     } },
     { title: 'Your home page', draw: () => [pick('How it starts', OPENINGS, answers.opening, set('opening')),
       pick('What comes next', Object.fromEntries(Object.entries(HOME).filter(([key]) => answers.pages.includes('articles') || !['featured', 'latest'].includes(key))), answers.home, set('home'), true)] },
     { title: 'Your articles', show: 'articles', skip: () => !answers.pages.includes('articles'), draw: () => [pick('How they are listed', LISTS, answers.list, set('list'))] },
-    { title: 'The look', draw: () => [pick('Colours', PALETTES, answers.palette, set('palette')),
-      pick('Typeface', Object.fromEntries(Object.entries(FONTS).map(([key, name]) => [key, { name }])), answers.font, set('font')),
+    { title: 'The look', draw: () => [swatches(answers.palette, set('palette')),
+      pick('Typeface', Object.fromEntries(TYPEFACES.map(key => [key, { name: FONTS[key] }])), answers.font, set('font')),
       h('p', {}, 'Creating your website puts it online with sample words and pictures for you to replace. Search engines can’t list it yet.')] }
   ];
   const shown = () => steps.filter(item => !item.skip?.());
@@ -946,12 +976,22 @@ function settingsForm(doc, touch, setup) {
     const low = ['text', 'link'].filter(key => contrast(doc.colours[key], doc.colours.background) < 4.5);
     warning.textContent = low.length ? `The ${low.join(' and ')} colour is hard to read on this background. Make them more different.` : '';
   };
-  const names = { background: 'Background', text: 'Text', link: 'Links' };
-  const colours = h('div', { class: 'choices' });
+  const names = { background: 'Background', text: 'Text', link: 'Links and buttons', accent: 'Contact band' };
+  const colours = h('div', { class: 'stack' });
+  const same = set => Object.keys(names).every(key => set[key] === doc.colours[key]);
+  let own = !Object.values(PALETTES).some(option => same(option.colours));
   const drawColours = () => {
-    colours.replaceChildren(...Object.entries(names).map(([key, label]) => h('label', { class: 'field' }, h('span', {}, label),
-      h('input', { type: 'color', value: doc.colours[key], oninput: event => { doc.colours[key] = event.target.value; checkColours(); touch(); } }))),
-    h('button', { class: 'link', onclick: () => { doc.colours = { ...COLOURS }; drawColours(); touch(); } }, 'Black and white'));
+    const chosen = Object.keys(PALETTES).find(key => same(PALETTES[key].colours));
+    const pickers = Object.entries(names).map(([key, label]) => h('label', { class: 'field' }, h('span', {}, label),
+      h('input', { type: 'color', value: doc.colours[key], oninput: event => { doc.colours[key] = event.target.value; checkColours(); touch(); }, onchange: () => {
+        for (const input of colours.querySelectorAll('.swatches input')) input.checked = same(PALETTES[input.value].colours);
+      } })));
+    colours.replaceChildren(swatches(chosen, key => {
+      doc.colours = { ...PALETTES[key].colours };
+      drawColours();
+      colours.querySelector('.swatches input:checked').focus();
+      touch();
+    }), own ? h('div', { class: 'choices' }, pickers) : h('div', {}, h('button', { onclick: () => { own = true; drawColours(); colours.querySelector('input[type=color]').focus(); } }, 'Choose your own colours')));
     checkColours();
   };
   drawColours();
@@ -975,7 +1015,7 @@ function settingsForm(doc, touch, setup) {
       links, field('Small print', doc.footer, set('footer'), { maxlength: 300, hint: 'Such as a professional registration.' })),
     section('Layout',
       setup && h('p', {}, 'You haven’t changed any of the sample words yet, so you can still ', h('a', { href: '#/setup' }, 'go through the setup'), '.'),
-      pick('Where the menu goes', MENUS, doc.menu, set('menu')), pick('How articles are listed', LISTS, doc.list, set('list'))),
+      pick('How pages are laid out', LAYOUTS, doc.layout, set('layout')), pick('How articles are listed', LISTS, doc.list, set('list'))),
     section('Look', colours, warning, choices('Typeface', FONTS, doc.font, set('font'))),
     section('Sharing', pictureField('Picture shown when someone shares a link', doc, 'picture', touch)),
     section('Write in Obsidian (optional)', ...obsidian()),

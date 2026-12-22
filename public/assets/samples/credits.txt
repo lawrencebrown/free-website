@@ -1,0 +1,8 @@
+The sample photos are from Unsplash, under the Unsplash licence: https://unsplash.com/license
+
+hands.webp      https://unsplash.com/photos/6LrzbtfdAaw
+pot.webp        https://unsplash.com/photos/YhgIpN_kG3Y
+path.webp       https://unsplash.com/photos/XFizz9F5ViQ
+terrace.webp    https://unsplash.com/photos/UvWqOCpFK-Y
+planting.webp   https://unsplash.com/photos/LrrslIBV_9g
+bulb.webp       https://unsplash.com/photos/2IHLkglBGy0
