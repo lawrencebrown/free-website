@@ -360,7 +360,10 @@ async function editScreen(id) {
         if (isSettings) siteName = result.live.name;
         if (version !== saved) return draw();
         draw('Published. It is on the website now.');
-        if (result.notes?.length) show('Published. One more thing:', result.notes); else message.replaceChildren();
+        if (result.unlisted) {
+          show('Your article is online, but nothing on your website leads to it yet.', result.notes,
+            h('div', { class: 'actions' }, h('button', { onclick: listArticles }, 'Add Articles to the menu')));
+        } else if (result.notes?.length) show('Published. One more thing:', result.notes); else message.replaceChildren();
         if (!isSettings) {
           doc.slug = result.live.slug;
           if (!details.contains(document.activeElement)) details.replaceChildren(...pageDetails().filter(Boolean));
@@ -375,6 +378,16 @@ async function editScreen(id) {
     });
     if (version !== saved && !blocked) save();
   }
+
+  /** Puts the Articles page in the menu, for a site that was set up without articles. */
+  const listArticles = () => attempt(async () => {
+    const page = await api('GET', 'items/articles');
+    // Publishing would also publish changes they haven't finished, so let them look first.
+    if (page.draft) { location.hash = '#/edit/articles'; return; }
+    const { rev } = await api('PUT', 'items/articles', { rev: page.rev, doc: { ...page.live, inMenu: true } });
+    await api('POST', 'items/articles/publish', { rev });
+    show('Articles is in your menu now, and lists everything you publish.', [], h('div', {}, h('a', { href: '/articles/', target: '_blank' }, 'See it on the website')));
+  });
 
   /** Runs an action that replaces the draft, then draws the screen again. */
   const replace = (path, body = {}, method = 'POST') => attempt(async () => {

@@ -197,6 +197,26 @@ test('articles: new, same title twice, new address, unpublish, delete', async ()
   assert.equal((await visit('/articles/hello-there/')).status, 404);
 });
 
+test('an article that nothing leads to says so', async () => {
+  const pages = (await api('GET', 'export')).items.filter(item => item.kind === 'page' && item.live);
+  const home = pages.find(item => item.id === 'home').live;
+  const { id } = await api('POST', 'items', { kind: 'post', title: 'Hidden' });
+  const words = { blocks: [{ type: 'text', md: 'Words.' }] };
+  assert.equal((await publish(id, words)).unlisted, false);
+  await publish('articles', { inMenu: false });
+  for (const type of ['articles', 'featured']) {
+    await publish('home', { blocks: [{ type, heading: 'News' }] });
+    assert.equal((await publish(id, words)).unlisted, false, type);
+  }
+  await publish('home', { blocks: [{ type: 'text', md: 'Hello.' }] });
+  assert.equal((await publish(id, words)).unlisted, true);
+  await publish('home', { blocks: [{ type: 'text', md: 'My [articles](/articles/).' }] });
+  assert.equal((await publish(id, words)).unlisted, false);
+  await publish('home', home);
+  await publish('articles', { inMenu: true });
+  await api('DELETE', `items/${id}`, { rev: (await api('GET', `items/${id}`)).rev });
+});
+
 test('content that is too big is refused, never cut short', async () => {
   const pictures = Array.from({ length: 61 }, () => ({ id: 'sample', w: 1, h: 1, alt: '' }));
   assert.equal((await edit('services', { blocks: [{ type: 'gallery', pictures }] })).status, 413);

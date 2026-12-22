@@ -116,7 +116,7 @@ async function item(request, env, id, action, body, byKey) {
     const checked = await store.checkWithSite(db, found, doc);
     const fix = [...problems(found.kind, doc), ...checked.problems];
     if (fix.length) return fail(422, fix.join(' '), { problems: fix });
-    return await store.publish(db, found, rev, doc) ? json({ ...await store.get(db, id), notes: checked.notes }) : done(false);
+    return await store.publish(db, found, rev, doc) ? json({ ...await store.get(db, id), notes: checked.notes, unlisted: checked.unlisted }) : done(false);
   }
   if (method === 'POST' && action === 'discard') return done(await store.discardDraft(db, found, rev));
   if (method === 'POST' && action === 'restore') {

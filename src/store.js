@@ -100,15 +100,17 @@ export async function livePages(db) {
 
 /**
  * Checks a document against the rest of the site before it is published. problems() in model.js looks at the document alone.
- * `problems` stop it; `notes` are only told to the owner.
+ * `problems` stop it; `notes` are only told to the owner. `unlisted` is an article that nothing on the website leads to.
  */
 export async function checkWithSite(db, item, doc) {
   const problems = [];
   const notes = [];
-  const [items, redirects] = await db.batch([
+  const [items, redirects, lists] = await db.batch([
     db.prepare(`SELECT id, kind, slug, draft->>'slug' AS wanted, coalesce(draft->>'title', live->>'title') AS title,
       live->>'title' AS shown, live->>'inMenu' AS inMenu FROM items WHERE kind <> 'settings'`),
-    db.prepare('SELECT path FROM redirects')
+    db.prepare('SELECT path FROM redirects'),
+    db.prepare(`SELECT 1 FROM items WHERE live IS NOT NULL AND kind <> 'post' AND (id = 'articles' AND live->>'inMenu' = 1
+      OR live LIKE '%"type":"articles"%' OR live LIKE '%"type":"featured"%' OR live LIKE '%"/articles/"%' OR live LIKE '%(/articles/)%') LIMIT 1`)
   ]);
   const same = (a, b) => a?.trim().toLowerCase() === b?.trim().toLowerCase();
   if (item.kind === 'page' && doc.inMenu && items.results.some(other => other.id !== item.id && other.kind === 'page' && other.inMenu && same(other.shown, doc.title))) {
@@ -139,7 +141,7 @@ export async function checkWithSite(db, item, doc) {
     if (drafts.has(plain)) notes.push(`The link to ${path} won’t work until you publish that page.`);
     else problems.push(`There is no page at ${path} on this website. Check the link.`);
   }
-  return { problems, notes };
+  return { problems, notes, unlisted: item.kind === 'post' && !lists.results.length };
 }
 
 const markEdited = db => db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('edited', ?)").bind(now());

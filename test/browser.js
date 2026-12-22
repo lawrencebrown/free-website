@@ -30,7 +30,7 @@ async function start(port) {
   const folder = await mkdtemp(join(tmpdir(), 'free-website-'));
   const password = randomBytes(12).toString('hex');
   await writeFile(join(folder, 'env'), `ADMIN_PASSWORD=${password}\n`);
-  const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', port, '--inspector-port', port + 100,
+  const server = spawn(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'dev', '--port', port, '--inspector-port', port + 1000,
     '--local-protocol', 'https', '--persist-to', join(folder, 'data'), '--env-file', join(folder, 'env')], { env: { ...process.env, CI: '1' } });
   let log = '';
   await new Promise((ready, fail) => {
@@ -124,7 +124,7 @@ async function setup(page, url, kind, { menu, palette, font }) {
   await title(page, 'Your pages');
   // One page has no menu, so it isn't asked about.
   if (KINDS[kind].start.pages.length) await page.getByLabel(menu).check();
-  else expect(!await page.getByLabel(menu).isVisible(), `${page.engine} setup`, 'asks where the menu goes on a site with no menu');
+  else expect(!await page.getByLabel('Along the top').isVisible(), `${page.engine} setup`, 'asks where the menu goes on a site with no menu');
   await next(page);
   await title(page, 'Your home page');
   await next(page);
@@ -224,6 +224,7 @@ await mkdir(OUT, { recursive: true });
 // Each engine has its own site, so they can run at the same time.
 await Promise.all(engines.map(async (engine, index) => {
   const site = await start(8850 + index);
+  let other;
   let browser;
   try {
     const executablePath = process.env[`${engine.toUpperCase()}_PATH`];
@@ -263,12 +264,34 @@ await Promise.all(engines.map(async (engine, index) => {
     console.log(`${engine}: awkward words and pictures`);
     await setup(page, site.url, 'writing', { menu: 'In a sidebar', palette: looks[0], font: fonts[0] });
     await write(page, site.url);
+
+    console.log(`${engine}: an article on a site set up without them`);
+    other = await start(8950 + index);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${other.url}/admin/`);
+    await page.getByLabel('Password').fill(other.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await title(page, 'About you');
+    await setup(page, other.url, 'single', { palette: looks[0], font: fonts[0] });
+    await page.goto(`${other.url}/admin/#/articles`);
+    await page.getByRole('button', { name: 'New article' }).click();
+    await page.getByRole('dialog').getByLabel('Title').fill('First');
+    await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('textbox', { name: 'Text' }).click();
+    await page.keyboard.type('Hello.');
+    await publish(page);
+    await look(page, `${engine} article nothing leads to`);
+    await page.getByRole('button', { name: 'Add Articles to the menu' }).click();
+    await page.getByText('Articles is in your menu now').waitFor();
+    await page.goto(other.url);
+    await page.getByRole('navigation').getByRole('link', { name: 'Articles' }).click();
+    await page.getByRole('link', { name: 'First' }).waitFor();
   } catch (error) {
     expect(false, engine, `stopped: ${error.message}`);
     await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: join(OUT, `${engine}-stopped.png`) }).catch(() => {});
   } finally {
     await browser?.close();
-    await site.stop();
+    await Promise.all([site.stop(), other?.stop()]);
   }
 }));
 

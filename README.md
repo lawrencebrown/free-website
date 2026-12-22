@@ -26,12 +26,15 @@ Open the confirmation email from each one before you go on.
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/lawrencebrown/free-website)
 
 1. Select the button above and sign in to Cloudflare.
-2. Connect your GitHub account when it asks.
-3. Choose a name for the project, such as `sam-jones`. It becomes part of your web address.
-4. In **ADMIN_PASSWORD**, enter a new password of at least 12 characters. Save it in your password manager. You will use it to edit your website.
-5. Leave the other boxes as they are, and select the button to create and deploy.
+2. Under **Git account**, choose your GitHub account. If it isn't there, choose **New GitHub connection** and follow the steps.
+3. Tick **Create private Git repository**, so only you can see your copy of the code.
+4. In **Project name**, enter a name such as `sam-jones`. It becomes part of your web address.
+5. Scroll down to **ADMIN_PASSWORD** and enter a new password of at least 12 characters. Save it in your password manager. You will use it to edit your website.
+6. Leave all the other boxes as they are and select **Deploy**.
 
-It takes a few minutes. When it finishes, open the address that ends in `workers.dev`. That is your website. Bookmark it.
+You then see a page of technical messages. You don't need to read them. After about a minute, a green tick appears beside **Build** at the top. Select **Overview**, then **Visit**. If it says **No URLs enabled**, wait a minute and reload the page.
+
+That is your website. Its address ends in `workers.dev`. Bookmark it.
 
 ### 3. Make it yours
 
