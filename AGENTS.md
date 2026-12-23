@@ -39,6 +39,7 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `src/markdown.js` | Markdown to safe HTML |
 | `public/admin/` | The editing page. `model.js` is shared with the Worker |
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
+| `docs/` | The pictures in `README.md`. The website doesn't use them |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
 To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `body()` and `blank` in `public/admin/admin.js`. If it holds words, make `isEmpty()` in `model.js` count them. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.

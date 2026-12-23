@@ -2,6 +2,12 @@
 
 A small website for one person: a few pages, articles and pictures, with its own editing page. It is free to run, and you set it up in your browser. There is nothing to install.
 
+**[Start here: set it up](#set-it-up)**
+
+| Your website | The page where you edit it |
+| --- | --- |
+| ![A gardener’s home page, with a heading, a few words, a Get in touch button and a large photo](docs/website.webp) | ![The same home page being edited: the photo, buttons to change it, and a box for the words](docs/editing-page.webp) |
+
 You get:
 
 - The pages you choose, such as About, Services, Work, Articles and Contact. You can rename, reorder, add or remove them later.

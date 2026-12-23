@@ -7,6 +7,8 @@ CLAUDE.md
 DESIGN.md
 LICENSE
 README.md
+docs/editing-page.webp
+docs/website.webp
 package-lock.json
 package.json
 public/_headers
