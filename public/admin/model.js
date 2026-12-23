@@ -4,7 +4,7 @@
 export const BLOCKS = {
   text: 'Text',
   picture: 'Picture',
-  split: 'Picture beside text',
+  split: 'Picture and text',
   gallery: 'Gallery',
   quote: 'Quote',
   button: 'Button',

@@ -24,7 +24,7 @@ Follow these steps where they differ from the repository's own `AGENTS.md`. An o
 
    If nothing was changed, say so.
 6. Commit with the message `Update from free-website`. Open a pull request, and say:
-   - to select **Download a backup** in their website's **Settings** before merging
+   - to select **Download a backup** in their website's **Settings**, under **Backup**, before merging
    - what looks or works differently, in a few plain sentences
    - that their words, pictures, colours and typeface stay as they are
    - that Cloudflare adds a preview link, which shows sample words and pictures in the starting colours and typeface, not their own

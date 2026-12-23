@@ -5,13 +5,13 @@ The website starts from three layouts on one grid. The owner chooses the layout,
 | | Website | Editing page |
 | --- | --- | --- |
 | Typeface | Geist. The owner can choose Inter, the one on each visitor's device, Warm or Rounded | System sans-serif |
-| Type sizes | 16, 18, 24, 32, 40, 48, 56 | 14, 16, 20, 24 |
-| Weight | Regular. Bold only where the owner makes it bold | Same |
-| Colours | Eight sets, or the owner's own four colours | Greys only: `#1a1a1a`, `#4a4a4a`, `#6b6b6b` |
-| Spacing | 4, 8, 12, 16, 24, 32, 48, 64. Sections on a home page are 128 apart | 4, 8, 16, 24, 32, 48, 64 |
-| Corners | 4px on buttons, 8px on link previews. Pictures are square, or 8px in a journal | 4px |
-| Widths | Page 1152px, text 640px | 816px |
-| Breakpoints | 600px and 960px | 600px |
+| Type sizes | 16, 18, 24, 32, 40, 48, 56 | 14, 16, 24 |
+| Weight | Regular. Bold only where the owner makes it bold | Regular, and medium for names, labels and buttons |
+| Colours | Eight sets, or the owner's own four colours | Greys only. Words: `#1a1a1a`, `#4a4a4a`, `#6b6b6b`. White boxes on `#f7f7f7` |
+| Spacing | 4, 8, 12, 16, 24, 32, 48, 64. Sections on a home page are 128 apart | 4, 8, 16, 24, 32, 48, and 12 inside a control |
+| Corners | 4px on buttons, 8px on link previews. Pictures are square, or 8px in a journal | 8px, and 4px for things inside a box |
+| Widths | Page 1152px, text 640px | Lists 816px, an open part 720px, a group of settings 640px |
+| Breakpoints | 600px and 960px | 900px |
 
 ## The grid
 
@@ -31,13 +31,19 @@ From 960px there are 12 columns with 24px between them and at least 64px at each
 
 Four are stored: background, text, links and buttons, and the contact band. `src/render.js` works out the words that go on top of a colour. `public/assets/site.css` mixes the quiet text, thin lines and tinted areas from the four. The eight sets are `PALETTES` in `public/admin/setup.js`. Every pair has at least 4.5:1 contrast, and a test checks it.
 
+## The editing page
+
+- **On a computer** the menu is down the side. A page or article has its parts in a list on the left and the open one on the right. Settings works the same way.
+- **On a phone** the menu is along the bottom. A list fills the screen, and what you open from it takes its place, with an arrow to go back.
+- Things that can be put in another order have six dots to drag. The same dots work with the arrow keys, and a part's ••• menu has **Move up** and **Move down**, so nobody has to drag.
+- What is chosen in a menu or list has a grey background, never an underline. A chosen answer has a dark border.
+
 ## Rules
 
 - One main button on each screen.
-- Buttons have words, not icons.
-- Dates and states such as “Live” are plain text.
-- The patches of colour in the setup and in Settings are the only chips.
-- No shadows, gradients or cards inside cards.
+- Buttons on the website have words, not icons. On the editing page an icon can stand beside words. Only common ones stand alone (back, remove, move, ••• and the formatting), and each has a name that is read out.
+- On the website, dates are plain text and there are no chips.
+- No gradients or cards inside cards. Only what floats has a shadow: a menu, a dialog and the thing being dragged.
 - Controls are at least 44px tall on phones.
 - Nothing loads from another site until a visitor asks for it. A video waits for someone to press play.
 

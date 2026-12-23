@@ -5,8 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { newBackup, openBackup } from '../public/admin/backup.js';
+import { PATHS } from '../public/admin/icons.js';
 import { toMarkdown } from '../public/admin/markdown.js';
-import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
+import { BLOCKS, clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 import { network } from '../src/auth.js';
 import site from '../src/index.js';
@@ -174,6 +175,10 @@ test('settings saved before there were layouts still open', () => {
 test('contrast', () => {
   assert.equal(Math.round(contrast('#000000', '#ffffff')), 21);
   assert.ok(contrast('#777777', '#ffffff') < 4.5);
+});
+
+test('every kind of part has a drawing in the editing page', () => {
+  assert.deepEqual(Object.keys(BLOCKS).filter(type => !PATHS[type]), []);
 });
 
 test('every starter page draws, with one h1 and escaped words', () => {

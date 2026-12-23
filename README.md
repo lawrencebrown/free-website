@@ -6,7 +6,7 @@ A small website for one person: a few pages, articles and pictures, with its own
 
 | Your website | The page where you edit it |
 | --- | --- |
-| ![A gardener’s home page, with a heading, a few words, a Get in touch button and a large photo](docs/website.webp) | ![The same home page being edited: the photo, buttons to change it, and a box for the words](docs/editing-page.webp) |
+| ![A gardener’s home page, with a heading, a few words, a Get in touch button and a large photo](docs/website.webp) | ![The same home page being edited: a list of its parts on the left, and on the right the photo and the words of the part that is open](docs/editing-page.webp) |
 
 You get:
 
@@ -48,13 +48,13 @@ That is your website. Its address ends in `workers.dev`. Bookmark it.
 
 1. Open your website and select **Set up my website** at the top. Sign in with your password. The editing page is at your address with `/admin/` on the end, so bookmark that too.
 2. Answer a few questions: what the site is for, which pages you want, the layout, what is on the home page, and the colours. You see your website change as you choose. Select **Create my website** at the end.
-3. Open **Pages**, then **Home**. The sample words say what to write. Change them, choose a picture and select **Publish**.
+3. Open **Pages**, then **Home**. A page is a list of parts. Open one to change it, and drag its dots to move it. The sample words say what to write. When you have changed them and chosen a picture, select **Publish**.
 4. Do the same for the other pages, and for **Articles** if you chose them. The sample articles are on your website until you change or delete them. The lists say which ones are **still the sample words**.
 5. Open **Settings** to add your phone number and links, then select **Publish**.
 
 You can go through the questions again until you change something. After that, the layout, article list, colours and typeface are in **Settings**, and **New page** offers the same ready-made pages.
 
-Search engines can't list the site while you work on it. When it is ready, open **Settings**, tick **Let Google and other search engines show this site**, and publish.
+Search engines can't list the site while you work on it. When it is ready, open **Settings**, then **Search engines**, tick **Let Google and other search engines show this site**, and publish.
 
 ### Get help as you go
 
@@ -64,7 +64,7 @@ Paste this into Claude or ChatGPT if you want to be guided through it:
 
 ## Write with Claude or ChatGPT
 
-Ask for the words, copy the answer, and paste it into a **Text** box on the editing page. Headings, bold, links and lists are kept. For example:
+Ask for the words, copy the answer, and paste it into a **Text** part on the editing page. Headings, bold, links and lists are kept. For example:
 
 > Write the About page for my website. I am a [job] in [place] and I help [people] with [problem]. Ask me what you need to know first. Use short, plain sentences and don't make anything up.
 
@@ -87,7 +87,7 @@ Your words and pictures are not in GitHub, so a design change can't overwrite th
 
 Your website doesn't change when this project does. If you want what has been added since you made yours, ask the same AI agent. There is no need to update if you are happy with it.
 
-1. In your website's **Settings**, select **Download a backup**.
+1. In your website's **Settings**, open **Backup** and select **Download a backup**.
 2. Set up Claude Code or Codex as in steps 1 to 3 above. Then paste this, with your own repository's name:
 
    > In my GitHub repository `your-name/your-website`, follow the steps at https://raw.githubusercontent.com/lawrencebrown/free-website/main/update/steps.md to update my website. Then open a pull request and tell me what will change.
@@ -100,8 +100,8 @@ If the agent says it can't download the files, open its environment settings, al
 
 ## Look after it
 
-- **Back it up.** In **Settings**, select **Download a backup**. Do it after any big change.
-- **Undo a change.** Open the page, select **Earlier versions**, choose one and publish.
+- **Back it up.** In **Settings**, open **Backup** and select **Download a backup**. Do it after any big change.
+- **Undo a change.** Open the page, then **More**, and select **Earlier versions**. Choose one and publish.
 - **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere.
 - **Use your own web address.** You pay a yearly fee for the name, and nothing else changes. Buy it from [Cloudflare](https://dash.cloudflare.com/?to=/:account/domains/register), then open your website in **Workers & Pages**, **Settings**, **Domains & Routes**, and add it as a custom domain.
 

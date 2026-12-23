@@ -140,7 +140,19 @@ async function setup(page, url, kind, { layout, palette, font }) {
   await page.getByLabel(palette, { exact: true }).check();
   await page.getByLabel(font, { exact: true }).check();
   await page.waitForTimeout(600);
-  if (kind === 'practice' && layout === 'columns') await look(page, `${page.engine} setup`);
+  if (kind === 'practice' && layout === 'columns') {
+    await look(page, `${page.engine} setup`);
+    // A phone has no room for the website beside the questions, so a button shows it.
+    await page.setViewportSize({ width: 375, height: 812 });
+    const paper = page.getByRole('img', { name: 'Preview of your website' });
+    expect(!await paper.isVisible(), `${page.engine} setup`, 'the preview is in the way on a phone');
+    await page.getByRole('button', { name: 'See it' }).click();
+    await paper.waitFor();
+    await look(page, `${page.engine} setup preview`);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole('button', { name: 'Back to the questions' }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
   await next(page);
   await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
   await title(page, 'Pages');
@@ -149,10 +161,17 @@ async function setup(page, url, kind, { layout, palette, font }) {
 const LONG = 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft';
 const NASTY = '<img src=x onerror="window.hacked=1"><script>window.hacked=1</script> & “quotes” 🌱 שלום';
 
-const settled = page => page.getByText('Saved', { exact: false }).first().waitFor();
+const status = (page, words) => page.locator('.bar .status').getByText(words, { exact: true }).waitFor();
 async function publish(page) {
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await page.getByText('Published. It is on the website now.').waitFor();
+  await status(page, 'Published');
+}
+/** Opens a part of a page, or a group of settings, from the list. */
+const open = (page, name) => page.locator('.list-pane a').filter({ has: page.getByText(name, { exact: true }) }).first().click();
+async function add(page, name) {
+  await page.getByRole('button', { name: 'Add a part' }).click();
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  await page.locator('.part-head h2').getByText(name, { exact: true }).waitFor();
 }
 async function makePicture(page, width, height) {
   const data = await page.evaluate(([w, h]) => {
@@ -174,77 +193,95 @@ async function write(page, url) {
   await page.getByRole('button', { name: 'New article' }).click();
   await page.getByRole('dialog').getByLabel('Title').fill(LONG);
   await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
-  await title(page, 'Edit article');
+  await title(page, LONG);
+  await open(page, 'Search and address');
   await page.getByLabel('Description', { exact: true }).fill(`${LONG} ${NASTY}`);
 
-  await page.getByRole('button', { name: 'Choose a picture' }).first().click();
+  await open(page, 'Title, date and picture');
+  await page.getByRole('button', { name: 'Choose a picture' }).click();
   await page.locator('dialog input[type=file]').setInputFiles(await makePicture(page, 3000, 900));
   await page.getByLabel('What the picture shows').fill('A test picture');
 
-  // A new article may start with an empty text box, so use the last one.
-  await page.locator('.section', { hasText: 'Add to the page' }).getByRole('button', { name: 'Text', exact: true }).click();
-  const box = page.getByRole('textbox', { name: 'Text' }).last();
+  await add(page, 'Text');
+  const box = page.getByRole('textbox', { name: 'Text' });
   await box.click();
   await page.keyboard.type(`${NASTY} ${LONG} `);
   await page.keyboard.press('Enter');
   await page.keyboard.type('Second paragraph.');
-  await page.getByRole('button', { name: 'Quote', exact: true }).click();
-  await page.locator('textarea').filter({ visible: true }).nth(-2).waitFor();
+  await add(page, 'Quote');
   await page.getByLabel('Quote', { exact: true }).fill(`${LONG} ${NASTY}`);
-  await page.getByRole('button', { name: 'Button', exact: true }).click();
+  await look(page, `${where} quote`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await add(page, 'Button');
   await page.getByLabel('Words on the button').fill(LONG.slice(0, 80));
   await page.getByLabel('Where it goes').fill('/about/');
-  const add = name => page.locator('.section', { hasText: 'Add to the page' }).getByRole('button', { name, exact: true }).click();
-  await add('Video');
+  await add(page, 'Video');
   await page.getByLabel('YouTube address').fill('https://vimeo.com/1');
   await page.getByText('That isn’t the address of a YouTube video').waitFor();
   await page.getByLabel('YouTube address').fill('https://youtu.be/dQw4w9WgXcQ');
   for (const side of ['Left', 'Right']) {
-    await add('Picture beside text');
-    const part = page.locator('.blocks > li').last();
-    await part.getByRole('radio', { name: side }).check();
-    await part.getByRole('button', { name: 'Choose a picture' }).click();
+    await add(page, 'Picture and text');
+    await page.getByRole('radio', { name: side }).check();
+    await page.getByRole('button', { name: 'Choose a picture' }).click();
     await page.locator('dialog input[type=file]').setInputFiles(await makePicture(page, side === 'Left' ? 900 : 1200, side === 'Left' ? 1200 : 800));
-    await part.getByLabel('What the picture shows').fill('A test picture');
-    await part.getByRole('textbox', { name: 'Text' }).click();
+    await page.getByLabel('What the picture shows').fill('A test picture');
+    await box.click();
     await page.keyboard.type(`Beside the picture. ${LONG}`);
   }
-  await add('Link preview');
-  await page.getByLabel('Where it goes').last().fill('/articles/second-article/');
-  await settled(page);
+  await look(page, `${where} picture and text`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await add(page, 'Link preview');
+  await page.getByLabel('Where it goes').fill('/articles/second-article/');
+  await status(page, 'Saved');
+  await page.locator('.bar').getByRole('link', { name: 'Articles' }).click();
+  await page.locator('.group').getByText(LONG, { exact: true }).click();
+  await title(page, LONG);
   await look(page, `${where} editor`);
   await publish(page);
 
   // The same article open in two tabs: the older one must not win.
   const other = await page.context().newPage();
   other.engine = page.engine;
+  await open(page, 'Title, date and picture');
   await other.goto(page.url());
-  await title(other, 'Edit article');
-  await page.getByLabel('Title', { exact: true }).first().fill(`${LONG} one`);
-  await page.getByText('Saved. Not on the website yet.').waitFor();
-  await other.getByLabel('Title', { exact: true }).first().fill('The older tab');
+  await title(other, LONG);
+  await page.getByLabel('Title', { exact: true }).fill(`${LONG} one`);
+  await status(page, 'Saved');
+  await other.getByLabel('Title', { exact: true }).fill('The older tab');
   await other.getByRole('alert').getByText('changed in another tab').waitFor();
   expect(true, where, '');
   await other.close({ runBeforeUnload: false });
   await publish(page);
 
   // Words typed just before leaving must still be there.
-  await page.getByLabel('Title', { exact: true }).first().fill(`${LONG} two`);
-  await page.getByRole('link', { name: 'Articles' }).first().click();
+  await page.getByLabel('Title', { exact: true }).fill(`${LONG} two`);
+  await page.locator('.bar').getByRole('link', { name: 'Articles' }).click();
   await title(page, 'Articles');
   expect(await page.getByText(`${LONG} two`).count() > 0, where, 'the last words typed before leaving were lost');
   await look(page, `${where} list of articles`);
   await page.goto(`${url}/admin/#/settings`);
   await title(page, 'Settings');
   await look(page, `${where} settings`);
+  for (const name of ['Search engines', 'Bottom of every page', 'Layout', 'Sharing picture', 'Backup']) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, name);
+    if (name.startsWith('Bottom')) {
+      await page.getByRole('button', { name: 'Add a link' }).click();
+      await page.getByLabel('Name', { exact: true }).fill(LONG.slice(0, 80));
+      await page.getByLabel('Web address').fill('https://example.com/');
+    }
+    await look(page, `${where} settings ${name}`);
+  }
 
   // The settings show which colours are chosen, and changing them shows on the website.
   await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, 'Colours and typeface');
   expect(await page.getByRole('radio', { name: 'Green' }).isChecked(), where, 'the settings don’t show the chosen colours');
   await page.getByRole('radio', { name: 'Plum' }).check();
   await page.getByRole('button', { name: 'Choose your own colours' }).click();
   await page.getByLabel('Contact band').fill('#f4c84a');
   expect(!await page.getByRole('radio', { name: 'Plum' }).isChecked(), where, 'a set of colours still looks chosen after one was changed');
+  await look(page, `${where} settings colours`);
   await publish(page);
 
   const seen = await visit(page, url, where);
@@ -273,7 +310,7 @@ async function editWords(page, url, where) {
   await page.setViewportSize({ width: 1280, height: 800 });
   const made = await (await request.post(`${url}/api/items`, { headers, data: { kind: 'page', title: 'Words' } })).json();
   const read = async () => (await request.get(`${url}/api/items/${made.id}`)).json();
-  const open = async md => {
+  const start = async md => {
     await page.goto(`${url}/admin/#/pages`);
     await title(page, 'Pages');
     const { rev, draft } = await read();
@@ -304,46 +341,58 @@ async function editWords(page, url, where) {
   };
 
   for (const [name, md] of [['headings', services], ['a list', '- one\n- two'], ['a numbered list', '1. one\n2. two'], ['paragraphs', 'One\n\n## Two']]) {
-    await open(md);
+    await start(md);
     await everything();
     await paste(answer);
     await saved(`pasting over ${name}`, answer);
-    await open(md);
+    await start(md);
     await everything();
     await page.keyboard.press('Backspace');
     await paste(answer);
     await saved(`deleting ${name}, then pasting`, answer);
   }
-  await open('## Prices\n\nEnd.');
+  await start('## Prices\n\nEnd.');
   await box.locator('h2').click();
   await page.keyboard.press('End');
   await paste('One.\n\nTwo.');
   await saved('pasting after a heading', '## Prices\n\nOne.\n\nTwo.\n\nEnd.');
-  await open('Start\n\nEnd.');
+  await start('Start\n\nEnd.');
   await box.locator('p').first().click();
   await page.keyboard.press('End');
   await paste(' and more');
   await saved('pasting part of a sentence', 'Start and more\n\nEnd.');
-  await open(services);
+  await start(services);
   await box.locator('h3').first().click({ clickCount: 3 });
   await page.keyboard.type('Garden tidy');
   await box.locator('p').first().click({ clickCount: 3 });
   await page.keyboard.type('Half a day.');
   await saved('typing over whole lines', services.replace('Your first service', 'Garden tidy').replace('What it is.', 'Half a day.'));
-  await open('- one\n- two\n- three');
+  await start('- one\n- two\n- three');
   await box.locator('li').nth(1).click({ clickCount: 3 });
   await page.keyboard.type('new');
   await saved('typing over a line of a list', '- one\n- new\n- three');
 
+  await start('One\n\nTwo');
+  await box.locator('p').first().click();
+  await page.getByRole('button', { name: /Kind of line/ }).click();
+  await page.getByRole('button', { name: 'Heading', exact: true }).click();
+  await saved('making a line a heading', '## One\n\nTwo');
+  expect(await page.getByRole('button', { name: 'Kind of line: Heading' }).count() === 1, where, 'the menu doesn’t say the line is a heading');
+  await box.locator('p').first().click({ clickCount: 3 });
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await saved('making words bold', '## One\n\n**Two**');
+
   // A part from a change that is no longer in the code.
-  await open('Before.');
+  await start('Before.');
   const { rev, draft } = await read();
   await page.goto(`${url}/admin/#/pages`);
   await title(page, 'Pages');
   const prices = { type: 'prices', rows: [{ name: 'Garden tidy', price: '£120' }] };
   await request.put(`${url}/api/items/${made.id}`, { headers, data: { rev, doc: { ...draft, blocks: [...draft.blocks, prices] } } });
   await page.goto(`${url}/admin/#/edit/${made.id}`);
+  await open(page, 'Not shown');
   await page.getByText('This is a “prices” part').waitFor();
+  await open(page, 'Text');
   await box.click();
   await everything();
   await page.keyboard.type('After.');
@@ -355,16 +404,134 @@ async function editWords(page, url, where) {
   await request.delete(`${url}/api/items/${made.id}`, { headers, data: { rev: (await read()).rev } });
 }
 
+/** Puts parts, pages and pictures in another order: by dragging, with the keys and from the menu. */
+async function arrange(page, url, where) {
+  const headers = { Origin: url };
+  const { request } = page.context();
+  const read = async () => (await request.get(`${url}/api/items/first-article`)).json();
+  const names = () => page.locator('.parts .name').allTextContents();
+  const same = (one, two) => JSON.stringify(one) === JSON.stringify(two);
+  const saved = async (what, wanted) => {
+    await status(page, 'Saved');
+    const shown = await names();
+    expect(same(shown, wanted), where, `${what}: shows ${shown}`);
+    const { draft } = await read();
+    expect(draft.blocks.length === wanted.length && draft.blocks[0].type === wanted[0].toLowerCase(), where, `${what}: saved ${draft.blocks.map(block => block.type)}`);
+  };
+  /** Drags the dots of one item onto another. */
+  const drag = async (list, from, to, drop = true) => {
+    const [one, two] = [await list.nth(from).locator('.grip').boundingBox(), await list.nth(to).locator('.grip').boundingBox()];
+    const [x, y] = [one.x + one.width / 2, one.y + one.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(two.x + two.width / 2, two.y + two.height / 2, { steps: 8 });
+    await page.waitForTimeout(100);
+    if (drop) await page.mouse.up();
+    await page.waitForTimeout(50);
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}/admin/#/edit/first-article`);
+  await title(page, 'Your first article');
+  const rows = page.locator('.parts > li');
+  let order = await names();
+  const place = (from, to) => { order = [...order]; order.splice(to, 0, ...order.splice(from, 1)); return order; };
+
+  // Every part, open, at both sizes.
+  for (const [index, name] of order.entries()) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await rows.nth(index).getByRole('link').click();
+    await page.locator('.part-head h2').getByText(name, { exact: true }).waitFor();
+    await look(page, `${where} part ${index + 1} ${name}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  const quote = order.indexOf('Quote');
+  await drag(rows, quote, 0, false);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect(same(await names(), order), where, 'Escape doesn’t put a dragged part back');
+  await drag(rows, quote, 0);
+  await saved('dragging a part to the top', place(quote, 0));
+  await drag(rows, 0, order.length - 1);
+  await saved('dragging a part to the end', place(0, order.length - 1));
+  await rows.nth(order.length - 1).locator('.grip').focus();
+  for (let at = order.length - 1; at > 0; at--) { await page.keyboard.press('ArrowUp'); place(at, at - 1); }
+  await saved('moving a part with the keys', order);
+  await rows.first().getByRole('link').click();
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  expect(await page.getByRole('button', { name: 'Move up' }).isDisabled(), where, 'the first part can be moved up');
+  await page.getByRole('button', { name: 'Move down' }).click();
+  await saved('moving a part from the menu', place(0, 1));
+  await more.click();
+  await page.keyboard.press('Escape');
+  expect(!await page.locator('.menu').count(), where, 'Escape doesn’t close the menu');
+  await more.click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  order.splice(1, 1);
+  await saved('removing a part', order);
+
+  await open(page, 'Gallery');
+  const pictures = page.locator('.part-pane .pictures > li');
+  await pictures.nth(1).waitFor();
+  const before = await pictures.locator('img').evaluateAll(images => images.map(image => image.alt));
+  await drag(pictures, 0, 1);
+  await status(page, 'Saved');
+  const after = (await read()).draft.blocks.find(block => block.type === 'gallery').pictures.map(picture => picture.alt);
+  expect(after[0] === before[1] && after[1] === before[0], where, 'dragging a picture in a gallery doesn’t move it');
+
+  // A phone shows the list or one part, and the way back is the arrow or the browser's own.
+  await page.goto(`${url}/admin/#/edit/first-article`);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const [list, part] = [page.locator('.list-pane'), page.locator('.part-pane')];
+  for (const back of [() => page.getByRole('link', { name: 'Back to the list of parts' }).click(), () => page.goBack()]) {
+    await list.waitFor();
+    expect(!await part.isVisible(), where, 'a phone shows a part before one is opened');
+    await open(page, 'Gallery');
+    await part.waitFor();
+    expect(!await list.isVisible(), where, 'a phone still shows the list when a part is open');
+    await back();
+  }
+  await list.waitFor();
+  const { rev } = await read();
+  await request.post(`${url}/api/items/first-article/discard`, { headers, data: { rev } });
+
+  // The order of the pages is the order of the menu, and changes at once.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${url}/admin/#/pictures`);
+  await title(page, 'Pictures');
+  await look(page, `${where} pictures`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator('main .choose').first().click();
+  await page.getByLabel('What it shows').fill('Described here');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Described here' }).waitFor();
+  await page.locator('.side').getByRole('link', { name: 'Pages' }).click();
+  await title(page, 'Pages');
+  const pages = page.locator('.group > li');
+  const all = await pages.locator('.name').allTextContents();
+  const answered = page.waitForResponse(response => response.url().endsWith('/api/order'));
+  await drag(pages, all.length - 1, 1);
+  await answered;
+  await page.reload();
+  await title(page, 'Pages');
+  all.splice(1, 0, all.pop());
+  expect(same(await pages.locator('.name').allTextContents(), all), where, 'dragging a page doesn’t change the order');
+}
+
 /** Downloads a backup, loses a page and the settings, and puts everything back. */
 async function backUp(page, url, where) {
   const settings = async () => { await page.goto(`${url}/admin/#/settings`); await title(page, 'Settings'); };
   const home = async () => { await page.goto(url); return page.locator('body').innerText(); };
   const before = await home();
   await settings();
+  await open(page, 'Backup');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download a backup' }).click()]);
   const file = await download.path();
   const { pictures } = JSON.parse(await readFile(file, 'utf8'));
   expect(pictures.length > 0 && pictures.every(picture => picture.files.large && picture.files.small), where, 'the backup has no pictures');
+  await open(page, 'Name and description');
   await page.getByLabel('Name of your site').fill('Lost');
   await publish(page);
   expect(await home() !== before, where, 'the website didn’t change before the backup was restored');
@@ -373,6 +540,7 @@ async function backUp(page, url, where) {
   const sent = [];
   page.on('request', request => { if (request.method() === 'PUT' && request.url().includes('/pictures/')) sent.push(request.url()); });
   await settings();
+  await open(page, 'Backup');
   await page.locator('input[type=file][accept*=json]').setInputFiles(file);
   await page.getByRole('button', { name: 'Replace everything' }).click();
   await title(page, 'Pages');
@@ -427,6 +595,8 @@ await Promise.all(engines.map(async (engine, index) => {
     await write(page, site.url);
     console.log(`${engine}: pasting and typing over words`);
     await editWords(page, site.url, `${engine} words`);
+    console.log(`${engine}: moving things`);
+    await arrange(page, site.url, `${engine} moving`);
     console.log(`${engine}: a backup`);
     await backUp(page, site.url, `${engine} backup`);
 

@@ -30,18 +30,18 @@ export const PAGES = {
   contact: { name: 'Contact', hint: 'How to reach you.' }
 };
 export const OPENINGS = {
-  words: { name: 'Words only' },
-  beside: { name: 'A picture beside words', hint: 'Good for a photo of you.' },
-  wide: { name: 'A wide picture' }
+  words: { name: 'Words' },
+  beside: { name: 'Picture beside' },
+  wide: { name: 'Wide picture' }
 };
 export const HOME = {
-  about: { name: 'A few lines about you' },
+  about: { name: 'About you' },
   offer: { name: 'What you offer' },
-  work: { name: 'Pictures of your work' },
-  featured: { name: 'A featured article', hint: 'One article shown large. You choose which.' },
-  latest: { name: 'Latest articles', hint: 'Updates by itself.' },
-  quote: { name: 'Something a client said' },
-  contact: { name: 'A way to get in touch', hint: 'A button near the top.' }
+  work: { name: 'Your work' },
+  featured: { name: 'Featured article' },
+  latest: { name: 'Latest articles' },
+  quote: { name: 'A client’s words' },
+  contact: { name: 'Get in touch' }
 };
 export const LISTS = {
   words: { name: 'Title and description' },

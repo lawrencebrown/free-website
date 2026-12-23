@@ -6,7 +6,7 @@ This is a personal website with its own editing page, run by one Cloudflare Work
 
 Words, pictures, page order, colours and typeface are changed at `/admin/` on the live site. They are stored in Cloudflare, not in this repository. You can't read or change them from here.
 
-- If the owner asks for new words, write them in Markdown for them to paste into a **Text** box at `/admin/`.
+- If the owner asks for new words, write them in Markdown for them to paste into a **Text** part at `/admin/`.
 - Don't put the owner's words in `public/admin/setup.js`. It fills a new site once, and after that only previews show it.
 
 ## Change the design or the code
@@ -37,12 +37,12 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `src/store.js` | The database: tables, drafts, publishing, backup |
 | `src/api.js`, `src/auth.js` | What the editing page calls, and signing in |
 | `src/markdown.js` | Markdown to safe HTML |
-| `public/admin/` | The editing page. `model.js` is shared with the Worker |
+| `public/admin/` | The editing page. `model.js` is shared with the Worker. `icons.js` has the drawings |
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
 | `docs/` | The pictures in `README.md`. The website doesn't use them |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
-To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `body()` and `blank` in `public/admin/admin.js`. If it holds words, make `isEmpty()` in `model.js` count them. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
+To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `blockBody()`, `blank` and `summary` in `public/admin/admin.js`. Give it a drawing with the same name in `public/admin/icons.js`. If it holds words, make `isEmpty()` in `model.js` count them. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
 
 ## Keep these true
 

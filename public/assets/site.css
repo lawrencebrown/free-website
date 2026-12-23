@@ -147,7 +147,7 @@ figcaption, .block > figcaption { margin-top: 8px; }
 main:has(> .tint:last-child) { padding-bottom: 0; }
 main:has(> .tint:last-child) + .site-footer { background: none; }
 .site-footer ul { display: flex; flex-wrap: wrap; gap: 0 32px; padding: 0; list-style: none; }
-.site-footer li { min-width: 0; }
+.site-footer li { min-width: 0; overflow-wrap: anywhere; }
 .site-footer a { display: inline-block; padding-block: 12px; }
 .site-footer li:not(.email) a { color: inherit; }
 .site-footer ul + p { margin-top: 16px; }
