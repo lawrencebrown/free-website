@@ -392,8 +392,32 @@ test('a backup puts everything back, and a damaged one changes nothing', async (
   const again = await api('GET', 'export');
   const words = data => data.items.map(({ id, live, draft, slug }) => ({ id, live, draft, slug }));
   assert.deepEqual(words(again), words(backup));
+  // Addresses the site needs, and missing dates, are put right.
+  const odd = JSON.parse(JSON.stringify(backup));
+  const find = id => odd.items.find(entry => entry.id === id);
+  find('about').slug = 'admin';
+  const post = odd.items.find(entry => entry.kind === 'post' && entry.live);
+  delete post.live.date;
+  assert.equal((await api('POST', 'import', odd)).status, 200);
+  assert.equal((await visit('/admin-page/')).status, 200);
+  assert.doesNotMatch(await text('/feed.xml'), /Invalid Date/);
+  assert.equal((await api('POST', 'import', backup)).status, 200);
   // A tab that was open before the backup went in can't save over it.
   assert.equal((await api('PUT', 'items/about', { rev: 1, doc: {} })).status, 409);
+});
+
+test('two articles with the same very long title survive a backup', async () => {
+  const title = 'A very long title that goes on and on '.repeat(3);
+  const paths = [];
+  for (let n = 0; n < 2; n++) {
+    const made = await api('POST', 'items', { kind: 'post', title });
+    const done = await publish(made.id, { blocks: [{ type: 'text', md: `Words ${n}` }] });
+    assert.equal(done.status, 200);
+    paths.push(`/articles/${done.slug}/`);
+  }
+  const backup = await api('GET', 'export');
+  assert.equal((await api('POST', 'import', backup)).status, 200);
+  for (const [n, path] of paths.entries()) assert.match(await text(path), new RegExp(`Words ${n}`));
 });
 
 test('signing out ends the session, and guessing is limited', async () => {
@@ -403,6 +427,19 @@ test('signing out ends the session, and guessing is limited', async () => {
   for (let i = 0; i < 11; i++) results.push((await api('POST', 'login', { password: `guess ${i}` })).status);
   assert.equal(results.at(-1), 429);
   assert.equal((await api('POST', 'login', { password: PASSWORD })).status, 429);
+});
+
+test('guesses from one IPv6 connection count together, and an oversized one is refused', async () => {
+  const guess = ip => api('POST', 'login', { password: 'wrong' }, { 'CF-Connecting-IP': ip });
+  const results = [];
+  for (let i = 1; i <= 11; i++) results.push((await guess(`2001:db8:1:2::${i.toString(16)}`)).status);
+  assert.deepEqual(results, [...Array(10).fill(401), 429]);
+  assert.equal((await guess('2001:db8:1:3::1')).status, 401);
+  assert.equal((await api('POST', 'login', { password: 'x'.repeat(20_000) }, { 'CF-Connecting-IP': '203.0.113.7' })).status, 413);
+});
+
+test('files the Worker doesn’t handle can’t be mistaken for another type', async () => {
+  assert.equal((await visit('/assets/site.css')).headers.get('X-Content-Type-Options'), 'nosniff');
 });
 
 test('moving or deleting a page on a new site ends the setup', async () => {

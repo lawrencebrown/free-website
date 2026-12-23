@@ -107,7 +107,6 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 dialog form, dialog .stack { display: grid; gap: 16px; }
 dialog.short { width: min(480px, calc(100vw - 32px)); }
 dialog .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-dialog .title-row { margin-bottom: 16px; }
 
 .pick { display: grid; gap: 0; }
 .pick > label { display: flex; align-items: start; gap: 8px; padding-block: 8px; cursor: pointer; }

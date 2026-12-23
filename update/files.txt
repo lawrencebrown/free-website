@@ -12,6 +12,7 @@ package.json
 public/_headers
 public/admin/admin.css
 public/admin/admin.js
+public/admin/backup.js
 public/admin/index.html
 public/admin/markdown.js
 public/admin/model.js

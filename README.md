@@ -8,6 +8,7 @@ You get:
 - A menu along the top or in a sidebar, and a home page with the parts you pick.
 - Text, pictures, pictures beside text, galleries, quotes, buttons, YouTube videos and link previews to build pages from.
 - An editing page at `/admin/`. Your changes stay private until you select **Publish**. Then they are live at once.
+- Words in any language. The few the website adds itself, such as **Contact** and the months in dates, are in English.
 - No adverts, no cookies for your visitors and no tracking.
 
 ## Set it up
@@ -81,7 +82,7 @@ Then use the globe on the left:
 
 Nothing is sent until you choose one of the last two. Words between `%%` marks stay private. Tables can't be shown on the website. If you change the same article in both places, you keep both versions and choose.
 
-The connection code can add and change articles and add pictures, and nothing else. Treat it like a password. To turn it off, select **Disconnect** in **Settings** on your website.
+The connection code can read, add and change articles, including ones you haven’t published, and add pictures. It can’t do anything else. Treat it like a password. To turn it off, select **Disconnect** in **Settings** on your website.
 
 Do you already have a vault? Select **Download only the plugin**, unzip it, and put the `free-website` folder in your vault's `.obsidian/plugins` folder. Then turn it on in **Settings**, **Community plugins**.
 
@@ -121,7 +122,7 @@ If the agent says it can't download the files, open its environment settings, al
 
 - **Back it up.** In **Settings**, select **Download a backup**. Do it after any big change.
 - **Undo a change.** Open the page, select **Earlier versions**, choose one and publish.
-- **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere.
+- **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere. If you use Obsidian, make a new connection code afterwards.
 - **Use your own web address.** You pay a yearly fee for the name, and nothing else changes. Buy it from [Cloudflare](https://dash.cloudflare.com/?to=/:account/domains/register), then open your website in **Workers & Pages**, **Settings**, **Domains & Routes**, and add it as a custom domain.
 
 ## What free covers
@@ -133,7 +134,9 @@ These are Cloudflare's free limits in December 2026. A personal website uses a s
 | Pages and pictures shown | 100,000 |
 | Pictures added | About 500 |
 
-You can keep up to 500 MB of words and 1 GB of pictures, which is several thousand photos.
+With a lot of articles, pages that list them can be shown less often: about 10,000 times a day with 200 articles.
+
+You can keep up to 500 MB of words and 1 GB of pictures, which is around 2,000 photos.
 
 ## For developers
 

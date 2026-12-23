@@ -59,8 +59,8 @@ function block(item, { posts, settings, menu, shown, isPost }, index, blocks, af
       if (!item.picture) return words && `<div class="block${item.tint ? ' tint' : ''}">${words}</div>`;
       return `<div class="block split picture-${item.side}${item.tint ? ' tint' : shape(item.picture)}"><figure>${img(item.picture, item.tint ? '(min-width: 960px) 368px, 100vw' : BESIDE, eager)}</figure>${words}</div>`;
     }
-    case 'gallery': return item.pictures.length ? `<figure class="block gallery${['', ' one', ' two'][item.pictures.length] ?? ''}"><ul>${item.pictures.map(picture =>
-      `<li><a href="${pictureUrl(picture.id)}">${img(picture, item.pictures.length === 1 ? BESIDE : '(min-width: 960px) 368px, 50vw', eager)}</a></li>`).join('')}</ul>${caption(item.caption)}</figure>` : '';
+    case 'gallery': return item.pictures.length ? `<figure class="block gallery${['', ' one', ' two'][item.pictures.length] ?? ''}"><ul>${item.pictures.map((picture, at) =>
+      `<li><a href="${pictureUrl(picture.id)}"${picture.alt ? '' : ` aria-label="Picture ${at + 1}, full size"`}>${img(picture, item.pictures.length === 1 ? BESIDE : '(min-width: 960px) 368px, 50vw', eager)}</a></li>`).join('')}</ul>${caption(item.caption)}</figure>` : '';
     case 'quote': return item.text.trim() ? `<figure class="block quote ${item.size === 'small' ? 'small' : 'large'}"><blockquote><p>${escape(item.text).replace(/\n/g, '<br>')}</p></blockquote>${caption(item.by)}</figure>` : '';
     case 'button': return button(item) && `<div class="block">${button(item)}</div>`;
     case 'articles': {
@@ -206,11 +206,17 @@ export const missing = (site, origin) => layout(site, {
   body: '<header class="block page-title"><h1>Page not found</h1></header><div class="block"><p><a href="/">Go to the home page</a></p></div>'
 });
 
-const themeKey = ({ colours: { background, text, link, accent } }) => [background, text, link, accent].join('').replace(/#/g, '');
 export const theme = ({ colours }) => {
   const { background, text, link, accent } = colours;
   return `:root { --background: ${background}; --text: ${text}; --link: ${link}; --on-link: ${wordsOn(link, colours)}; --accent: ${accent}; --on-accent: ${wordsOn(accent, colours)}; }\n`;
 };
+/** The colours, then a mark that changes when theme() writes them differently, so browsers can keep the file. */
+export function themeKey({ colours }) {
+  const { background, text, link, accent } = colours;
+  let mark = 0;
+  for (const char of theme({ colours })) mark = Math.imul(mark, 31) + char.charCodeAt(0) >>> 0;
+  return `${[background, text, link, accent].join('').replace(/#/g, '')}-${mark.toString(16)}`;
+}
 
 export function feed({ settings, posts }, origin) {
   const items = posts.slice(0, 30).map(post => {

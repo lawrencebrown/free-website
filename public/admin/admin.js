@@ -1,5 +1,6 @@
 // The editing page. Every page, article and the settings is edited as one document ("item"):
 // changes save as a private draft as you type, and Publish makes the draft live.
+import { newBackup, openBackup } from './backup.js';
 import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, MAX_GALLERY, pictureUrl, slugify, videoId } from './model.js';
 import { toMarkdown } from './markdown.js';
 import { cleanAnswers, FIRST, HOME, KINDS, LISTS, OPENINGS, pageDoc, PAGES, PALETTES, TYPEFACES } from './setup.js';
@@ -455,7 +456,7 @@ async function editScreen(id) {
   ];
   if (!isSettings) details.append(...pageDetails().filter(Boolean));
 
-  const onHide = () => { if (document.visibilityState === 'hidden') save({ keepalive: JSON.stringify(doc).length < 60_000 }); };
+  const onHide = () => { if (document.visibilityState === 'hidden') save({ keepalive: new Blob([JSON.stringify(doc)]).size < 60_000 }); };
   const onClose = event => { if (version !== saved) event.preventDefault(); };
   document.addEventListener('visibilitychange', onHide);
   addEventListener('beforeunload', onClose);
@@ -867,7 +868,7 @@ async function uploadAll(files, status) {
     try { done.push(await upload(file)); } catch (error) { wrong.push(error.message); }
   }
   status.textContent = '';
-  if (wrong.length) await tell('Some pictures weren’t added', wrong.join(' '));
+  if (wrong.length) await tell('Some pictures weren’t added', [...new Set(wrong)].join(' '));
   return done;
 }
 
@@ -956,7 +957,7 @@ async function pictureScreen() {
       h('img', { src: pictureUrl(picture.id, 'small'), alt: picture.alt || picture.name, loading: 'lazy' }),
       field('What it shows', picture.alt, () => {}, { maxlength: 300, onchange: event => { picture.alt = event.target.value; attempt(() => api('POST', `pictures/${picture.id}`, picture)); } }),
       h('button', { onclick: async () => {
-        if (!await ask('Delete this picture?', 'This can’t be undone.', 'Delete')) return;
+        if (!await ask('Delete this picture?', 'This can’t be undone. Earlier versions of a page that show it will have a gap. Someone who has its address may still see it for up to an hour.', 'Delete')) return;
         if (await attempt(() => api('DELETE', `pictures/${picture.id}`, {}))) { pictures.splice(index, 1); draw(); }
       } }, 'Delete'))));
   };
@@ -1098,18 +1099,20 @@ function backup() {
   const status = h('p', { class: 'quiet small', role: 'status' });
   const download = () => attempt(async () => {
     if (editor && !await editor.flush()) throw new Error('Your last changes haven’t been saved yet. Try again in a moment.');
-    const data = await api('GET', 'export');
+    const { pictures, ...content } = await api('GET', 'export');
+    const data = newBackup(content);
     const missing = [];
-    for (const [index, picture] of data.pictures.entries()) {
-      status.textContent = `Copying picture ${index + 1} of ${data.pictures.length}…`;
-      picture.files = {};
+    for (const [index, picture] of pictures.entries()) {
+      status.textContent = `Copying picture ${index + 1} of ${pictures.length}…`;
+      const files = {};
       for (const size of ['large', 'small']) {
         const response = await fetch(pictureUrl(picture.id, size));
-        if (response.ok) picture.files[size] = await toBase64(await response.blob());
+        if (response.ok) files[size] = await toBase64(await response.blob());
       }
-      if (!picture.files.large) missing.push(picture.name);
+      if (!files.large) missing.push(picture.name);
+      data.add({ ...picture, files });
     }
-    saveFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), `website-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    saveFile(data.file(), `website-backup-${new Date().toISOString().slice(0, 10)}.json`);
     status.textContent = 'Downloaded.';
     if (missing.length) await tell('Some pictures aren’t in the backup', `These couldn’t be read: ${missing.join(', ')}. Download it again in a few minutes.`);
   }).finally(() => { if (status.textContent !== 'Downloaded.') status.textContent = ''; });
@@ -1119,20 +1122,29 @@ function backup() {
     input.value = '';
     if (file) attempt(async () => {
       let data;
-      try { data = JSON.parse(await file.text()); } catch { throw new Error('That file isn’t a backup of this site.'); }
-      if (!Array.isArray(data?.items) || !Array.isArray(data.pictures)) throw new Error('That file isn’t a backup of this site.');
-      if (!await ask('Replace your whole website?', `Everything here now is replaced by the backup from ${formatTime.format(new Date(data.at))}. This can’t be undone, so download a backup of the site as it is first.`, 'Replace everything')) return;
-      for (const [index, picture] of data.pictures.entries()) {
-        status.textContent = `Adding picture ${index + 1} of ${data.pictures.length}…`;
-        for (const [size, content] of Object.entries(picture.files ?? {})) {
-          const [head, base64] = content.split(',');
-          const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
-          await api('PUT', `pictures/${picture.id}/${size}`, new Blob([bytes], { type: head.slice(5).split(';')[0] }));
+      try { data = await openBackup(file); } catch { throw new Error('That file isn’t a whole backup of a site like this. Try another one.'); }
+      if (!await ask('Replace your whole website?', `Everything here now is replaced by the backup from ${formatTime.format(new Date(data.content.at))}. This can’t be undone, so download a backup of the site as it is first.`, 'Replace everything')) return;
+      // A picture is listed once all of it has arrived, so one that is listed needn't be sent again.
+      const here = new Set((await api('GET', 'pictures')).pictures.map(picture => picture.id));
+      let index = 0;
+      try {
+        for await (const { id, name, alt, w, h, files = {} } of data.pictures()) {
+          status.textContent = `Adding picture ${++index} of ${data.count}…`;
+          if (!here.has(id)) {
+            if (!files.large) continue;
+            for (const [size, content] of Object.entries(files)) {
+              const [head, base64] = content.split(',');
+              const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+              await api('PUT', `pictures/${id}/${size}`, new Blob([bytes], { type: head.slice(5).split(';')[0] }));
+            }
+          }
+          await api('POST', `pictures/${id}`, { name, alt, w, h });
         }
-        await api('POST', `pictures/${picture.id}`, { name: picture.name, alt: picture.alt, w: picture.w, h: picture.h });
+      } catch (error) {
+        error.message += ' Your pages haven’t changed. Restore the same file again and it carries on from here.';
+        throw error;
       }
-      const { pictures, ...content } = data;
-      await api('POST', 'import', content);
+      await api('POST', 'import', data.content);
       leave();
       location.hash = '#/pages';
       location.reload();

@@ -21,7 +21,7 @@ export const LAYOUTS = {
   journal: { name: 'Journal', hint: 'Your newest article is large, with the others in a dated list.' },
   side: { name: 'Sidebar', hint: 'Your name, a line about you and the menu stay on the left. On a phone they go on top.' }
 };
-export const COLOURS = { background: '#ffffff', text: '#18201c', link: '#1f5b45', accent: '#1f5b45' };
+const COLOURS = { background: '#ffffff', text: '#18201c', link: '#1f5b45', accent: '#1f5b45' };
 
 export const MAX_GALLERY = 60;
 
@@ -29,7 +29,9 @@ export const MAX_GALLERY = 60;
 export const FIXED = { home: '', articles: 'articles' };
 const RESERVED = ['admin', 'api', 'assets', 'pictures', 'articles', 'cdn-cgi'];
 
-const text = (value, max) => (typeof value === 'string' ? value : '').replace(/\r\n?/g, '\n').slice(0, max);
+// Invisible control characters, sometimes pasted from other programs, would break the feed.
+const text = (value, max) => (typeof value === 'string' ? value : '').replace(/\r\n?/g, '\n')
+  .replace(/[\0-\x08\v\f\x0e-\x1f\x7f\ufffe\uffff]/g, '').slice(0, max);
 const line = (value, max = 300) => text(value, max).replace(/\s+/g, ' ').trim();
 const list = (value, max) => (Array.isArray(value) ? value : []).slice(0, max);
 const oneOf = (value, options) => (options.includes(value) ? value : options[0]);

@@ -7,8 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-const from = process.argv[2] ?? 'https://raw.githubusercontent.com/lawrencebrown/free-website/main';
 const curl = promisify(execFile).bind(null, 'curl');
+const project = 'lawrencebrown/free-website';
+/** One commit, so files published while this runs aren't mixed with the rest. Some environments block this, so fall back to main. */
+async function newest() {
+  const { stdout } = await promisify(execFile)('git', ['ls-remote', `https://github.com/${project}`, 'refs/heads/main'], { timeout: 20_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).catch(() => ({ stdout: '' }));
+  return /^[0-9a-f]{40}\b/.exec(stdout)?.[0] ?? 'main';
+}
+const from = process.argv[2] ?? `https://raw.githubusercontent.com/${project}/${await newest()}`;
 const list = text => text.split('\n').filter(Boolean);
 // The website's own name, storage and web address are in here, so it is never replaced.
 const OWN = 'wrangler.jsonc';
@@ -38,7 +44,7 @@ try {
   const gone = old.filter(path => path !== OWN && !files.includes(path));
   for (const path of gone) await rm(path, { force: true });
 
-  console.log(`Updated ${files.length - 1} files. ${OWN} was left alone.`);
+  console.log(`Updated ${files.length - 1} files from ${from}. ${OWN} was left alone.`);
   if (gone.length) console.log(`Removed, because the new version doesn't use them: ${gone.join(', ')}`);
   if (!same(own, await readFile(join(folder, OWN), 'utf8'))) {
     console.log(`${OWN} has other differences from the new version. Compare it with ${from}/${OWN} and add what is missing. Keep this website's name, ids and web address.`);

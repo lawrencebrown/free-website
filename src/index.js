@@ -2,7 +2,7 @@
 import { clean, isPictureId } from '../public/admin/model.js';
 import { handleApi } from './api.js';
 import { isSignedIn } from './auth.js';
-import { feed, missing, page, sitemap, theme } from './render.js';
+import { feed, missing, page, sitemap, theme, themeKey } from './render.js';
 import { get, livePages, load, loadStarter, prepare, redirectFor } from './store.js';
 
 const SECURITY = {
@@ -19,10 +19,26 @@ function reply(body, type, { status = 200, cache = 'no-cache', ...headers } = {}
 const redirect = (to, status = 302) => new Response(null, { status, headers: { Location: to, 'Cache-Control': 'no-cache' } });
 const html = (body, options) => reply(body, 'text/html', options);
 
+const isLocal = host => host === 'localhost' || host.endsWith('.localhost') || /^(\d+\.){3}\d+$|^\[/.test(host);
+
 async function respond(request, env) {
   const url = new URL(request.url);
   const { origin, pathname: path } = url;
   const [first, ...rest] = path.split('/').slice(1);
+
+  // Your own address also answers without encryption, which would show the password to others on the same network.
+  // Behind a development tunnel the visitor's side is already encrypted.
+  if (url.protocol === 'http:' && !isLocal(url.hostname) && request.headers.get('X-Forwarded-Proto') !== 'https') {
+    url.protocol = 'https:';
+    return redirect(url.href, 301);
+  }
+
+  // The page asks for its own colours, so a preview of new ones works before they are published.
+  if (path === '/theme.css' && /^\?[0-9a-f]{24}(-|$)/.test(url.search)) {
+    const [background, text, link, accent] = url.search.slice(1, 25).match(/.{6}/g).map(hex => `#${hex}`);
+    const look = { colours: { background, text, link, accent } };
+    return reply(theme(look), 'text/css', url.search === `?${themeKey(look)}` ? { cache: 'public, max-age=31536000, immutable' } : {});
+  }
 
   // Previews of a pull request have no database: show the starter content, with no editing.
   const db = env.DB;
@@ -40,7 +56,7 @@ async function respond(request, env) {
       if (!await isSignedIn(env, request)) return redirect(`${origin}/admin/`);
       const item = await get(db, rest[1] ?? '');
       if (!item) return reply('This page no longer exists.', 'text/plain', { status: 404 });
-      const site = await load(db, 'page', '');
+      const site = await load(db, 'page', '', true);
       if (item.kind === 'settings') {
         return html(page({ ...site, settings: clean('settings', item.draft ?? item.live) }, site.item, site.item.live, origin, { noindex: true }), { cache: 'no-store' });
       }
@@ -56,28 +72,25 @@ async function respond(request, env) {
   if (first === 'pictures') {
     const [id, size] = rest;
     if (!isPictureId(id ?? '') || !['small', 'large'].includes(size) || rest.length > 2 || !env.PICTURES) return reply('Not found', 'text/plain', { status: 404 });
-    const { value, metadata } = await env.PICTURES.getWithMetadata(`${id}/${size}`, { type: 'stream', cacheTtl: 86400 });
+    const { value, metadata } = await env.PICTURES.getWithMetadata(`${id}/${size}`, { type: 'stream', cacheTtl: 3600 });
     if (!value) return reply('Not found', 'text/plain', { status: 404 });
     // A picture's address never changes what it shows, so browsers can keep it.
     return new Response(value, { headers: { 'Content-Type': metadata?.type ?? 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } });
   }
 
+  if (path === '/sitemap.xml') return reply(sitemap(db ? await livePages(db) : [{ path: '/', published: new Date().toISOString() }], origin), 'application/xml');
+
   const slugs = path.replace(/^\/|\/$/g, '');
   const isPost = first === 'articles' && rest[0];
   const [kind, slug] = isPost ? ['post', slugs.slice('articles/'.length)] : ['page', slugs];
-  const site = db ? await load(db, kind, slug) : loadStarter(kind, slug);
+  const site = db ? await load(db, kind, slug, path === '/feed.xml') : loadStarter(kind, slug);
 
-  if (path === '/theme.css') {
-    // The page asks for its own colours, so a preview of new ones works before they are published.
-    const [background, text, link, accent] = /^\?[0-9a-f]{24}$/.test(url.search) ? url.search.slice(1).match(/.{6}/g).map(hex => `#${hex}`) : [];
-    return reply(theme(background ? { colours: { background, text, link, accent } } : site.settings), 'text/css');
-  }
+  if (path === '/theme.css') return reply(theme(site.settings), 'text/css');
   if (path === '/feed.xml') return reply(feed(site, origin), 'application/rss+xml');
   if (path === '/robots.txt') {
     // Pages say noindex until the owner turns search on. Crawlers have to be let in to read that.
     return reply(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${site.settings.searchable ? `Sitemap: ${origin}/sitemap.xml\n` : ''}`, 'text/plain');
   }
-  if (path === '/sitemap.xml') return reply(sitemap(db ? await livePages(db) : [{ path: '/', published: new Date().toISOString() }], origin), 'application/xml');
 
   if (site.item) {
     return path.endsWith('/') ? html(page(site, site.item, site.item.live, origin)) : redirect(`${origin}${path}/${url.search}`, 301);

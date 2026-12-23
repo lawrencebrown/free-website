@@ -1,7 +1,7 @@
 // Sign-in with one password, kept in the ADMIN_PASSWORD secret.
 // A session is a random token in a cookie. The database keeps only a hash of it, keyed with the
 // password, so changing the password signs everyone out.
-export const COOKIE = '__Host-session';
+const COOKIE = '__Host-session';
 const DAYS = 30;
 const WINDOW = 15 * 60_000;
 const TRIES = 10;
@@ -16,14 +16,23 @@ async function keyed(secret, value) {
 
 export const hasPassword = env => typeof env.ADMIN_PASSWORD === 'string' && env.ADMIN_PASSWORD.length >= MIN_PASSWORD;
 
+/** Whose tries to count together. One home or phone has a whole block of IPv6 addresses, so count the block. */
+export function network(ip) {
+  if (!ip.includes(':')) return ip;
+  const [start, end] = ip.toLowerCase().split('::').map(part => part.split(':').filter(Boolean));
+  const groups = end ? [...start, ...Array(Math.max(8 - start.length - end.length, 0)).fill('0'), ...end] : start;
+  return `${groups.slice(0, 4).map(group => group.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
 /** Returns a cookie, 'wrong' or 'wait'. */
 export async function signIn(env, request, password) {
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+  const ip = network(request.headers.get('CF-Connecting-IP') ?? 'local');
   const at = Date.now();
   // Count this try before checking it, so many at once can't slip past the limit.
+  // Tries past the limit aren't written down. Otherwise someone could use up the day's free database writes.
   const [, , tries] = await env.DB.batch([
     env.DB.prepare('DELETE FROM attempts WHERE at < ?').bind(at - WINDOW),
-    env.DB.prepare('INSERT INTO attempts (ip, at) VALUES (?, ?)').bind(ip, at),
+    env.DB.prepare('INSERT INTO attempts (ip, at) SELECT ?1, ?2 WHERE (SELECT count(*) FROM attempts WHERE ip = ?1) <= ?3').bind(ip, at, TRIES),
     env.DB.prepare('SELECT count(*) AS n FROM attempts WHERE ip = ?').bind(ip)
   ]);
   if (tries.results[0].n > TRIES) return 'wait';

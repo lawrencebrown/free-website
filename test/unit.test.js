@@ -4,12 +4,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
+import { newBackup, openBackup } from '../public/admin/backup.js';
 import { toMarkdown } from '../public/admin/markdown.js';
 import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 import { zip } from '../public/admin/zip.js';
+import { network } from '../src/auth.js';
+import site from '../src/index.js';
 import { sections, toHtml } from '../src/markdown.js';
-import { page, theme } from '../src/render.js';
+import { page, theme, themeKey } from '../src/render.js';
 import { liveItems, loadStarter } from '../src/store.js';
 
 test('links: adds what people leave out and refuses anything unsafe', () => {
@@ -40,8 +43,28 @@ test('content: anything unknown or malformed is dropped', () => {
   assert.deepEqual(doc.blocks, [{ type: 'picture', picture: null, caption: '', size: 'text' }]);
   assert.equal('evil' in doc, false);
   assert.equal(clean('post', { date: '2026-02-31' }).date, '');
+  assert.equal(clean('page', { blocks: [{ type: 'text', md: 'a\0b\u0007c\td\ne' }] }).blocks[0].md, 'abc\td\ne');
   assert.equal(clean('settings', { colours: { text: 'red;}' } }).colours.text, '#18201c');
   assert.equal(problems('page', clean('page', { title: 'A', blocks: [{ type: 'button', label: 'Go', href: 'nope' }] })).length, 1);
+});
+
+test('sign-in: one connection is one visitor, however its address is written', () => {
+  assert.equal(network('203.0.113.9'), '203.0.113.9');
+  for (const ip of ['2001:db8:1:2::5', '2001:0DB8:0001:0002:a:b:c:d']) assert.equal(network(ip), '2001:db8:1:2::/64');
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(network('::1'), '0:0:0:0::/64');
+});
+
+test('an unencrypted visit to the owner’s address is sent to the encrypted one', async () => {
+  const at = (address, headers) => site.fetch(new Request(address, { headers }), {});
+  const response = await at('http://www.example.com/admin/?a=1');
+  assert.equal(response.status, 301);
+  assert.equal(response.headers.get('Location'), 'https://www.example.com/admin/?a=1');
+  // A tunnel used while developing has encrypted the visitor's side already.
+  assert.equal((await at('http://tunnel.example.com/', { 'X-Forwarded-Proto': 'https' })).status, 200);
+  for (const address of ['https://www.example.com/', 'http://localhost:8787/', 'http://192.168.1.5:8787/', 'http://[::1]:8787/']) {
+    assert.equal((await at(address)).status, 200, address);
+  }
 });
 
 test('setup: every kind of site is ready to publish and easy to read', () => {
@@ -230,6 +253,44 @@ test('zip: what goes in comes out', async () => {
     at += 46 + length;
   }
   assert.deepEqual(found, { 'a/é.txt': 'hé', 'b.txt': '123456789' });
+});
+
+test('backups: come back whole, old ones too, and one cut short is refused', async () => {
+  const content = { format: 'free-website-1', at: '2026-12-23', items: [{ id: 'home', live: { title: 'Zoë 你好 "pictures":[' } }], redirects: [] };
+  const pictures = [1, 2, 3].map(n => ({ id: `${n}`, name: `né\n${n}.jpg`, files: { large: `data:image/webp;base64,${'A'.repeat(90_000)}` } }));
+  const all = async file => {
+    const backup = await openBackup(file);
+    const found = [];
+    for await (const picture of backup.pictures()) found.push(picture);
+    assert.equal(backup.count, found.length);
+    return { ...backup.content, pictures: found };
+  };
+  for (const some of [[], pictures.slice(0, 1), pictures]) {
+    const backup = newBackup(content);
+    for (const picture of some) backup.add(picture);
+    const file = backup.file();
+    assert.deepEqual(JSON.parse(await file.text()), { ...content, pictures: some });
+    assert.deepEqual(await all(file), { ...content, pictures: some });
+    assert.deepEqual(await all(new Blob([JSON.stringify({ ...content, pictures: some })])), { ...content, pictures: some });
+    await assert.rejects(openBackup(file.slice(0, file.size - 2)));
+  }
+  await assert.rejects(openBackup(new Blob(['{"a":1}'])));
+});
+
+test('pictures in a gallery have a name for people who can’t see them', () => {
+  const picture = { id: 'a'.repeat(32), w: 10, h: 10, alt: '' };
+  const home = loadStarter('page', '');
+  const html = page(home, home.item, clean('page', { title: 'A', blocks: [{ type: 'gallery', pictures: [picture, { ...picture, alt: 'A pot' }] }] }), 'https://x.example');
+  assert.match(html, /aria-label="Picture 1, full size"><img[^>]*alt=""/);
+  assert.match(html, /large"><img[^>]*alt="A pot"/);
+});
+
+test('colours: browsers keep the file, but only while it is written the same way', async () => {
+  const { settings } = loadStarter('page', '');
+  const at = async key => (await site.fetch(new Request(`https://x.example/theme.css?${key}`), {})).headers.get('Cache-Control');
+  assert.match(await at(themeKey(settings)), /immutable/);
+  assert.equal(await at(themeKey(settings).replace(/-.*/, '-0')), 'no-cache');
+  assert.equal(await at(themeKey(settings).replace(/-.*/, '')), 'no-cache');
 });
 
 test('the lock file has the Linux packages Cloudflare and cloud agents need', async () => {

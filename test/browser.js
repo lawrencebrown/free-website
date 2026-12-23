@@ -10,7 +10,7 @@
 // Pictures and a page that shows them all go in .wrangler/pictures/.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
@@ -263,6 +263,31 @@ async function write(page, url) {
   expect(asked.length === 1 && asked[0].startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), where, `the video asked for ${asked}`);
 }
 
+/** Downloads a backup, loses a page and the settings, and puts everything back. */
+async function backUp(page, url, where) {
+  const settings = async () => { await page.goto(`${url}/admin/#/settings`); await title(page, 'Settings'); };
+  const home = async () => { await page.goto(url); return page.locator('body').innerText(); };
+  const before = await home();
+  await settings();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download a backup' }).click()]);
+  const file = await download.path();
+  const { pictures } = JSON.parse(await readFile(file, 'utf8'));
+  expect(pictures.length > 0 && pictures.every(picture => picture.files.large && picture.files.small), where, 'the backup has no pictures');
+  await page.getByLabel('Name of your site').fill('Lost');
+  await publish(page);
+  expect(await home() !== before, where, 'the website didn’t change before the backup was restored');
+
+  // Pictures that are still here aren't sent again: there is a daily limit.
+  const sent = [];
+  page.on('request', request => { if (request.method() === 'PUT' && request.url().includes('/pictures/')) sent.push(request.url()); });
+  await settings();
+  await page.locator('input[type=file][accept*=json]').setInputFiles(file);
+  await page.getByRole('button', { name: 'Replace everything' }).click();
+  await title(page, 'Pages');
+  expect(await home() === before, where, 'the backup didn’t bring the home page back');
+  expect(!sent.length, where, `${sent.length} pictures were sent again`);
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 // Each engine has its own site, so they can run at the same time.
@@ -308,6 +333,8 @@ await Promise.all(engines.map(async (engine, index) => {
     console.log(`${engine}: awkward words and pictures`);
     await setup(page, site.url, 'writing', { layout: 'journal', palette: looks[0], font: fonts[0] });
     await write(page, site.url);
+    console.log(`${engine}: a backup`);
+    await backUp(page, site.url, `${engine} backup`);
 
     console.log(`${engine}: an article on a site set up without them`);
     other = await start(8950 + index);

@@ -42,7 +42,7 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `public/admin/obsidian/` | The optional Obsidian plugin. Obsidian runs `main.js` as it is. Raise `version` in `manifest.json` when you change it |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
-To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, `body()` and `blank` in `public/admin/admin.js`, and `BLOCKS` in `public/admin/obsidian/main.js`.
+To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, `body()` and `blank` in `public/admin/admin.js`, and `BLOCKS` in `public/admin/obsidian/main.js`. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
 
 ## Keep these true
 

@@ -16,6 +16,9 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS pictures (id TEXT PRIMARY KEY, name TEXT NOT NULL, alt TEXT NOT NULL, w INTEGER NOT NULL, h INTEGER NOT NULL, at TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS attempts (ip TEXT NOT NULL, at INTEGER NOT NULL)',
+  // Without these, a flood of wrong passwords could use up the day's free database reads.
+  'CREATE INDEX IF NOT EXISTS attempts_ip ON attempts (ip, at)',
+  'CREATE INDEX IF NOT EXISTS attempts_at ON attempts (at)',
   'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)'
 ];
 
@@ -29,7 +32,7 @@ const KEEP_LIVE = 'INSERT INTO history (item, doc, at) SELECT id, live, updated 
 export const liveItems = (built, at = now()) => built.map(({ id, kind, doc }, pos) => ({
   id, kind, pos, draft: null, live: clean(kind, doc), slug: kind === 'settings' ? null : doc.slug, updated: at, published: at
 }));
-export const starterItems = () => liveItems(starter());
+const starterItems = () => liveItems(starter());
 const forInsert = items => JSON.stringify(items.map(item => ({
   ...item, draft: item.draft && JSON.stringify(item.draft), live: item.live && JSON.stringify(item.live)
 })));
@@ -56,13 +59,17 @@ export const pathOf = (kind, slug) => (kind === 'post' ? `/articles/${slug}/` : 
 // ---- What visitors see
 
 const MENU = "SELECT id, slug, live->>'title' AS title FROM items WHERE kind = 'page' AND live IS NOT NULL AND live->>'inMenu' = 1 ORDER BY pos, id";
+// With a limit of 0 the database doesn't read any articles.
 const POSTS = `SELECT id, slug, live->>'title' AS title, live->>'date' AS date, live->>'description' AS description, live->'picture' AS picture
-  FROM items WHERE kind = 'post' AND live IS NOT NULL ORDER BY live->>'date' DESC, published DESC, id LIMIT 500`;
+  FROM items WHERE kind = 'post' AND live IS NOT NULL ORDER BY live->>'date' DESC, published DESC, id
+  LIMIT CASE WHEN ?1 OR EXISTS (SELECT 1 FROM items WHERE kind = ?2 AND slug = ?3
+  AND (id = 'articles' OR live LIKE '%"type":"articles"%' OR live LIKE '%"type":"featured"%' OR live LIKE '%"type":"preview"%')) THEN 500 ELSE 0 END`;
 
-/** Everything needed to draw one address: { settings, menu, posts, item }, and `fresh` on a home page nobody has set up yet. */
-export async function load(db, kind, slug) {
+/** Everything needed to draw one address: { settings, menu, posts, item }, and `fresh` on a home page nobody has set up yet.
+ * Reading every article counts towards the day's free limit, so `posts` is empty when the page shows none, unless `allPosts`. */
+export async function load(db, kind, slug, allPosts = false) {
   const [settings, menu, posts, item, state] = await db.batch([
-    db.prepare("SELECT live FROM items WHERE id = 'settings'"), db.prepare(MENU), db.prepare(POSTS),
+    db.prepare("SELECT live FROM items WHERE id = 'settings'"), db.prepare(MENU), db.prepare(POSTS).bind(allPosts ? 1 : 0, kind, slug),
     db.prepare('SELECT * FROM items WHERE kind = ? AND slug = ? AND live IS NOT NULL').bind(kind, slug),
     ...(kind === 'page' && !slug ? [db.prepare(STATE)] : [])
   ]);
@@ -283,7 +290,7 @@ async function replaceAll(db, items, redirects, first) {
 // ---- First-time setup
 
 // Saving changes an item's time. Changes that don't are marked by markEdited().
-const EDITED = "((SELECT count(DISTINCT updated) FROM items) <> 1 OR EXISTS (SELECT 1 FROM meta WHERE key = 'edited'))";
+const EDITED = "(EXISTS (SELECT 1 FROM meta WHERE key = 'edited') OR EXISTS (SELECT 1 FROM items WHERE updated <> (SELECT updated FROM items LIMIT 1)))";
 /** 'new' until the owner has done or skipped the setup, 'again' while nothing has been edited since, then null. */
 const stateOf = ({ edited, done }) => (edited ? null : done ? 'again' : 'new');
 const STATE = `SELECT ${EDITED} AS edited, EXISTS (SELECT 1 FROM meta WHERE key = 'setup') AS done`;

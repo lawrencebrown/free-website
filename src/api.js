@@ -1,5 +1,5 @@
 // /api/* for the editing page (public/admin/).
-import { clean, FIXED, isPictureId, isSample, problems, slugify, tooBig } from '../public/admin/model.js';
+import { clean, FIXED, isPictureId, isSample, pageSlug, problems, slugify, tooBig } from '../public/admin/model.js';
 import { build, cleanAnswers, pageDoc } from '../public/admin/setup.js';
 import { hasKey, hasPassword, isSignedIn, keyMade, makeKey, MIN_PASSWORD, removeKey, signIn, signOut } from './auth.js';
 import { toHtml } from './markdown.js';
@@ -34,6 +34,7 @@ export async function handleApi(request, env, url) {
 
   if (route === 'POST login') {
     if (!hasPassword(env)) return fail(503, 'No password is set.', { setup: MIN_PASSWORD });
+    if (Number(request.headers.get('Content-Length')) > 10_000) return fail(413, 'That password is too long.');
     const result = await signIn(env, request, (await body()).password);
     if (result === 'wait') return fail(429, 'Too many tries. Wait 15 minutes, then try again.');
     if (result === 'wrong') return fail(401, 'That password isn’t right.');
@@ -149,7 +150,12 @@ async function picture(request, env, id, action, body, byKey) {
     const bytes = new Uint8Array(await request.arrayBuffer());
     const type = isWebp(bytes) ? 'image/webp' : isJpeg(bytes) ? 'image/jpeg' : null;
     if (!type || bytes.length > MAX_PICTURE) return fail(400, 'That picture couldn’t be read. Try a JPEG or PNG.');
-    await env.PICTURES.put(`${id}/${action}`, bytes, { metadata: { type } });
+    try {
+      await env.PICTURES.put(`${id}/${action}`, bytes, { metadata: { type } });
+    } catch (error) {
+      console.error(error);
+      return fail(503, 'Cloudflare couldn’t keep a picture just now. The free plan takes about 500 new pictures a day, so if you have added a lot, carry on tomorrow. If not, try again in a minute.');
+    }
     return json({ ok: true });
   }
   if (method === 'POST' && !action) {
@@ -186,12 +192,17 @@ async function restore(db, backup) {
     if (!live && !draft) return bad('a page is empty.');
     let slug = null;
     if (kind !== 'settings' && (live || entry.slug)) {
-      slug = FIXED[id] ?? slugify(entry.slug);
+      // A second page with the same long title has a number after the usual longest address. Keep it.
+      const kept = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.slug) ? entry.slug.slice(0, 200) : slugify(entry.slug);
+      slug = FIXED[id] ?? (kept.length > 72 ? kept : kept && pageSlug(kind, kept));
       if ((!slug && id !== 'home') || addresses.has(`${kind}/${slug}`)) return bad('two pages have the same address.');
       addresses.add(`${kind}/${slug}`);
     }
     const when = value => (Number.isNaN(Date.parse(value)) ? new Date().toISOString() : new Date(value).toISOString());
-    items.push({ id, kind, pos: index, draft, live, slug, updated: when(entry.updated), published: live && when(entry.published) });
+    const published = live && when(entry.published);
+    // The feed and the list of articles need a date.
+    if (kind === 'post' && live && !live.date) live.date = published.slice(0, 10);
+    items.push({ id, kind, pos: index, draft, live, slug, updated: when(entry.updated), published });
   }
   for (const id of ['settings', ...Object.keys(FIXED)]) {
     if (!items.some(entry => entry.id === id && entry.live)) return bad(`the ${id} page is missing.`);
