@@ -152,6 +152,16 @@ test('link previews: fill themselves in for an article here, and need a title fo
   assert.equal(fix([{ type: 'preview', href: '/articles/x/' }]), 0);
 });
 
+test('something left empty is reported once, in words that make sense', () => {
+  const page = blocks => problems('page', clean('page', { title: 'A', blocks }));
+  const links = list => problems('settings', clean('settings', { name: 'A', links: list }));
+  assert.deepEqual(page([{ type: 'button' }]), ['One of the buttons is empty. Fill it in, or remove it.']);
+  assert.deepEqual(page([{ type: 'preview' }]), ['One of the link previews is empty. Fill it in, or remove it.']);
+  assert.deepEqual(links([{ label: '', href: '' }]), ['One of the links is empty. Fill it in, or remove it.']);
+  assert.deepEqual(links([{ label: 'Instagram', href: '' }]), ['The link “Instagram” needs a web address, such as https://example.com.']);
+  assert.deepEqual(links([{ label: '', href: 'https://example.com' }]), ['Every link needs a name.']);
+});
+
 test('lists of articles on one page carry on from each other', () => {
   const site = loadStarter('page', '');
   const post = site.posts[0];

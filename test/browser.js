@@ -476,7 +476,14 @@ async function arrange(page, url, where) {
   const pictures = page.locator('.part-pane .pictures > li');
   await pictures.nth(1).waitFor();
   const before = await pictures.locator('img').evaluateAll(images => images.map(image => image.alt));
-  await drag(pictures, 0, 1);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });   // They slide, and are measured while they do.
+  await drag(pictures, 0, 1, false);
+  const held = new Set();
+  for (let look = 0; look < 12; look++) { held.add(String(await pictures.locator('img').evaluateAll(images => images.map(image => image.alt)))); await page.waitForTimeout(20); }
+  expect(held.size === 1, where, 'pictures in a gallery swap back and forth under the finger');
+  await page.mouse.up();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(!await pictures.locator('.grip:focus-visible').count(), where, 'dragging leaves a ring around the dots');
   await status(page, 'Saved');
   const after = (await read()).draft.blocks.find(block => block.type === 'gallery').pictures.map(picture => picture.alt);
   expect(after[0] === before[1] && after[1] === before[0], where, 'dragging a picture in a gallery doesn’t move it');
@@ -493,6 +500,26 @@ async function arrange(page, url, where) {
     expect(!await list.isVisible(), where, 'a phone still shows the list when a part is open');
     await back();
   }
+  await list.waitFor();
+
+  // An iPhone's keyboard leaves 300px to look at, 200px down the page. The bars and the dialogs have to stay in it.
+  await open(page, 'Text');
+  await page.locator('.tools').waitFor();
+  await page.evaluate(() => {
+    for (const [name, value] of [['offsetTop', 200], ['height', 300]]) Object.defineProperty(visualViewport, name, { value, configurable: true });
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  const top = async css => Math.round((await page.locator(css).boundingBox()).y);
+  const bars = [await top('.part-pane .part-head'), await top('.tools')];
+  expect(bars[0] === 200 && bars[1] === 260, where, `the bars aren’t where they can be seen above the keyboard: ${bars}`);
+  await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await page.getByRole('dialog').waitFor();
+  const box = await page.getByRole('dialog').boundingBox();
+  expect(box.y >= 200 && box.y + box.height <= 500, where, `a dialog is behind the keyboard: ${box.y} to ${box.y + box.height}`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.evaluate(() => { delete visualViewport.offsetTop; delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); });
+  expect(await top('.part-pane .part-head') === 0, where, 'the bars stay down after the keyboard closes');
+  await page.getByRole('link', { name: 'Back to the list of parts' }).click();
   await list.waitFor();
   const { rev } = await read();
   await request.post(`${url}/api/items/first-article/discard`, { headers, data: { rev } });

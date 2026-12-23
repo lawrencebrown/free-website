@@ -176,6 +176,16 @@ function menu(button, items, { keepFocus, side } = {}) {
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// An iPhone's keyboard covers the page and pushes it up, and the bars at the top and the dialogs with it.
+// This says how much of the page is out of sight above and below, so they can stay where they can be seen.
+const seen = window.visualViewport;
+const followView = () => {
+  const { clientHeight, style } = document.documentElement;
+  const above = seen.scale > 1.01 ? 0 : Math.max(0, Math.round(seen.offsetTop));
+  style.setProperty('--above', `${above}px`);
+  style.setProperty('--below', `${seen.scale > 1.01 ? 0 : Math.max(0, Math.round(clientHeight - above - seen.height))}px`);
+};
+for (const type of ['resize', 'scroll']) seen?.addEventListener(type, followView);
 /** The dots that move something in a list. They also work with the arrow keys. */
 const grip = name => h('button', { type: 'button', class: 'grip', 'aria-label': `Move ${name}. Drag it, or use the arrow keys.` }, icon('grip'));
 /**
@@ -202,7 +212,8 @@ function sortable(list, moved) {
     const item = handle?.closest('li');
     if (!item || item.parentNode !== list || event.button || list.querySelector('.moving')) return;
     event.preventDefault();
-    handle.focus({ preventScroll: true });
+    // The ring is for the keyboard. A finger doesn't leave one behind.
+    handle.focus({ preventScroll: true, focusVisible: false });
     handle.setPointerCapture(event.pointerId);
     const from = [...list.children].indexOf(item);
     const inside = item.firstElementChild;
@@ -222,7 +233,12 @@ function sortable(list, moved) {
       if (by) (isPage ? window : pane).scrollBy(0, by);
       const others = [...list.children].filter(other => other !== item);
       if (isGrid) {
-        const over = others.find(other => { const box = other.getBoundingClientRect(); return x > box.left && x < box.right && y > box.top && y < box.bottom; });
+        // Where each one stands, even if it is still sliding there. Otherwise two pictures keep swapping back and forth.
+        const { left, top: here } = item.getBoundingClientRect();
+        const over = others.find(other => {
+          const [atX, atY] = [x - left - other.offsetLeft + item.offsetLeft, y - here - other.offsetTop + item.offsetTop];
+          return atX > 0 && atX < other.offsetWidth && atY > 0 && atY < other.offsetHeight;
+        });
         if (over) shift(item, [...list.children].indexOf(over));
       } else {
         // It passes another one when its edge reaches the middle of it. Measured where the others stand, even if they are still sliding there.

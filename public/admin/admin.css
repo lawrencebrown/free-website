@@ -3,11 +3,12 @@
 :root {
   --text: #1a1a1a; --second: #4a4a4a; --quiet: #6b6b6b;
   --line: #d4d4d4; --control: #8a8a8a; --shade: #f3f3f3; --surface: #f7f7f7; --page: #ffffff;
-  --height: 40px; --lift: 0 8px 24px rgb(0 0 0 / .16);
+  --height: 40px; --above: 0px; --below: 0px; --lift: 0 8px 24px rgb(0 0 0 / .16);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+/* Pulling down doesn't reload the page in the middle of someone's work. */
+html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 body { margin: 0; background: var(--surface); color: var(--text); font: 400 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 h1, h2, h3, p, ul, ol, fieldset, legend, dialog, blockquote { min-width: 0; margin: 0; padding: 0; border: 0; }
 h1, h2, h3 { font-size: 16px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
@@ -19,6 +20,9 @@ a { color: inherit; }
 button, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 svg { flex: none; }
+/* An iPhone otherwise waits for a second tap and loses quick ones, and holding a button selects its words. */
+html, a, button, label, input { touch-action: manipulation; }
+button, nav, label, .row { -webkit-user-select: none; user-select: none; }
 .quiet { color: var(--quiet); }
 .small { font-size: 14px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -129,7 +133,7 @@ input[type=color] { display: block; width: 64px; height: var(--height); padding:
 .segments :focus-visible + span { outline: 2px solid var(--text); }
 
 .pick { display: grid; gap: 8px; }
-.pick label, .sketches label { position: relative; display: flex; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); cursor: pointer; }
+.pick label, .sketches label { position: relative; display: flex; min-height: var(--height); gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); cursor: pointer; }
 .pick label:has(:checked), .sketches label:has(:checked) { border-color: var(--text); }
 .pick input { margin-top: 2px; }
 .pick .hint { display: block; }
@@ -180,8 +184,8 @@ input[type=color] { display: block; width: 64px; height: var(--height); padding:
 .gallery-item { position: relative; display: grid; gap: 8px; }
 .gallery-item .grip { position: absolute; top: 8px; left: 8px; border-color: var(--line); background: var(--page); color: var(--text); }
 
-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); overflow: auto; box-shadow: var(--lift); }
-dialog::backdrop { background: rgb(0 0 0 / .4); }
+dialog { inset: var(--above) 0 var(--below); width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - var(--above) - var(--below) - 32px); margin: auto; padding: 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); overflow: auto; box-shadow: var(--lift); }
+dialog::backdrop { inset: 0 0 -100vh; background: rgb(0 0 0 / .4); }
 dialog form { display: grid; }
 dialog.short { width: min(480px, calc(100vw - 32px)); }
 dialog .over { background: var(--shade); }
@@ -242,7 +246,7 @@ dialog .over { background: var(--shade); }
   .page > .pictures { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
 
   .editor { display: block; height: auto; min-height: 100dvh; }
-  .bar { position: sticky; top: 0; z-index: 4; min-height: 60px; }
+  .bar { position: sticky; top: var(--above); z-index: 4; min-height: 60px; }
   .bar .back { justify-content: center; width: 44px; padding: 0; }
   .bar .back span { display: none; }
   .bar-title { visibility: hidden; }
@@ -259,10 +263,12 @@ dialog .over { background: var(--shade); }
   /* A part takes the whole screen, with its own bar. */
   .editor.is-open:not(.is-settings) > .bar { display: none; }
   .part-pane > .part-head { max-width: none; }
-  .part-head { position: sticky; top: 0; z-index: 4; min-height: 60px; margin: 0; padding: 8px; border-bottom: 1px solid var(--line); background: var(--page); }
+  .part-head { position: sticky; top: var(--above); z-index: 4; min-height: 60px; margin: 0; padding: 8px; border-bottom: 1px solid var(--line); background: var(--page); }
+  /* An iPhone shows the page behind the clock. */
+  .bar, .part-head { box-shadow: 0 -64px var(--page); }
   .part-head h2 { font-size: 16px; line-height: 1.5; }
   .part-head .status:has(+ [hidden]) { padding-right: 8px; }
-  .is-settings .part-head { position: static; min-height: 0; padding: 16px 16px 0; border: 0; background: none; }
+  .is-settings .part-head { position: static; min-height: 0; padding: 16px 16px 0; border: 0; background: none; box-shadow: none; }
   .is-settings .part-head h2 { font-size: 24px; line-height: 1.3; }
   .is-settings .part-head > * + .status { display: none; }
   .is-settings:not(.is-open) > .bar > a, .is-settings:not(.is-open) > .bar:not(:has(.is-pending)) { display: none; }
@@ -273,12 +279,14 @@ dialog .over { background: var(--shade); }
   .site-links > * { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); font-weight: 500; text-decoration: none; }
   .card { padding: 16px; }
   .stack { gap: 16px; }
+  /* A finger can land on the grey edge too. */
+  .segments input { inset: -4px 0; height: calc(100% + 8px) !important; }
   .pair { grid-template-columns: 40px minmax(0, 1fr) 44px; }
   .pair .field { grid-column: 2; }
   .pair .grip { grid-row: 1; }
   .pair > .icon { grid-area: 1 / 3; }
 
-  .tools { top: 60px; justify-content: space-between; }
+  .tools { top: calc(60px + var(--above)); justify-content: space-between; }
   .words { margin: -16px -16px 0; border-width: 0 0 1px; border-radius: 0; }
   * + .words { margin-top: 0; border-top-width: 1px; }
   .tools, .box { border-radius: 0; }

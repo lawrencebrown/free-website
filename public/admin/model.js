@@ -160,8 +160,9 @@ export function problems(kind, doc) {
     if (!doc.name) found.push('Add the name of your site.');
     if (doc.email && !link(doc.email)?.startsWith('mailto:')) found.push('Check the email address.');
     for (const item of doc.links) {
+      if (!item.label && !item.href) { found.push('One of the links is empty. Fill it in, or remove it.'); continue; }
       if (!item.label) found.push('Every link needs a name.');
-      checkLink(item.href, `The link “${item.label || 'without a name'}”`);
+      checkLink(item.href, item.label ? `The link “${item.label}”` : 'A link');
     }
     for (const [key, name] of [['text', 'text'], ['link', 'links']]) {
       if (contrast(doc.colours[key], doc.colours.background) < 3) found.push(`The ${name} can hardly be seen on this background. Choose colours that are further apart.`);
@@ -171,13 +172,15 @@ export function problems(kind, doc) {
   if (!doc.title) found.push('Add a title.');
   if (kind === 'post' && !doc.date) found.push('Add a date.');
   for (const item of doc.blocks) {
-    if (item.type === 'button') {
+    if (item.type === 'button' && !item.label && !item.href) found.push('One of the buttons is empty. Fill it in, or remove it.');
+    else if (item.type === 'button') {
       if (!item.label) found.push('A button needs some words on it.');
-      checkLink(item.href, `The button “${item.label || 'without words'}”`);
+      checkLink(item.href, item.label ? `The button “${item.label}”` : 'A button');
     }
     if (item.type === 'video' && !videoId(item.url)) found.push('A video needs its YouTube address, such as https://youtu.be/ and the letters after it.');
-    if (item.type === 'preview') {
-      checkLink(item.href, `The link preview “${item.title || 'without a title'}”`);
+    if (item.type === 'preview' && !item.title && !item.href) found.push('One of the link previews is empty. Fill it in, or remove it.');
+    else if (item.type === 'preview') {
+      checkLink(item.href, item.title ? `The link preview “${item.title}”` : 'A link preview');
       // The site knows the title of its own articles.
       if (!item.title && !item.href.startsWith('/articles/')) found.push('A link preview needs a title.');
     }
