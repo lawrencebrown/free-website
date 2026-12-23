@@ -29,10 +29,11 @@ Open the confirmation email from each one before you go on.
 2. Under **Git account**, choose your GitHub account. If it isn't there, choose **New GitHub connection** and follow the steps.
 3. Tick **Create private Git repository**, so only you can see your copy of the code.
 4. In **Project name**, enter a name such as `sam-jones`. It becomes part of your web address.
-5. Scroll down to **ADMIN_PASSWORD** and enter a new password of at least 12 characters. Save it in your password manager. You will use it to edit your website.
-6. Leave all the other boxes as they are and select **Deploy**.
+5. Check that **Select KV namespace** and **Select D1 database** both say **+ Create new**. They store your pictures and your words. If you have made a website like this before, Cloudflare may choose the old one's storage, and changing one website would then change the other. Choose **+ Create new** instead, and give each a new name, such as your project name.
+6. Scroll down to **ADMIN_PASSWORD** and enter a new password of at least 12 characters. Save it in your password manager. You will use it to edit your website.
+7. Leave all the other boxes as they are and select **Deploy**.
 
-You then see a page of technical messages. You don't need to read them. After about a minute, a green tick appears beside **Build** at the top. Select **Overview**, then **Visit**. If it says **No URLs enabled**, wait a minute and reload the page.
+You then see a page of technical messages. You don't need to read them. After about a minute, every stage along the top has a green tick, ending with **Deploying**. Select **Overview**, then **Visit**. If it says **No URLs enabled** and there is no **Visit** button, nothing is wrong. Wait a minute and reload the page.
 
 That is your website. Its address ends in `workers.dev`. Bookmark it.
 
