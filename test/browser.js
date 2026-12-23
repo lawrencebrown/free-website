@@ -263,6 +263,98 @@ async function write(page, url) {
   expect(asked.length === 1 && asked[0].startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), where, `the video asked for ${asked}`);
 }
 
+/** Pastes and types over words the way people do, and checks what is saved. */
+async function editWords(page, url, where) {
+  const answer = 'Here is what I do.\n\n### Garden tidy\n\nHalf a day. **From £120.**\n\n## What I don’t do\n\n- Trees\n- Fences';
+  const services = '### Your first service\n\nWhat it is.\n\n### Your second service\n\nThe same again.';
+  const headers = { Origin: url };
+  const { request } = page.context();
+  const box = page.locator('.box');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const made = await (await request.post(`${url}/api/items`, { headers, data: { kind: 'page', title: 'Words' } })).json();
+  const read = async () => (await request.get(`${url}/api/items/${made.id}`)).json();
+  const open = async md => {
+    await page.goto(`${url}/admin/#/pages`);
+    await title(page, 'Pages');
+    const { rev, draft } = await read();
+    const saved = await request.put(`${url}/api/items/${made.id}`, { headers, data: { rev, doc: { ...draft, blocks: [{ type: 'text', md }] } } });
+    expect(saved.ok(), where, 'the words to start from weren’t saved');
+    await page.goto(`${url}/admin/#/edit/${made.id}`);
+    await box.click();
+  };
+  const everything = () => page.keyboard.press('ControlOrMeta+a');
+  const paste = async words => {
+    const answered = page.waitForResponse(response => response.url().endsWith('/api/markdown'));
+    await box.evaluate((node, words) => {
+      // Not every engine lets a script fill a real paste event.
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      event.clipboardData = { getData: type => (type === 'text/plain' ? words : '') };
+      node.dispatchEvent(event);
+    }, words);
+    await answered;
+  };
+  const saved = async (name, wanted) => {
+    let md;
+    for (let tries = 0; tries < 50; tries++) {
+      md = (await read()).draft.blocks[0].md;
+      if (md === wanted) break;
+      await page.waitForTimeout(100);
+    }
+    expect(md === wanted, where, `${name}: saved ${JSON.stringify(md)}`);
+  };
+
+  for (const [name, md] of [['headings', services], ['a list', '- one\n- two'], ['a numbered list', '1. one\n2. two'], ['paragraphs', 'One\n\n## Two']]) {
+    await open(md);
+    await everything();
+    await paste(answer);
+    await saved(`pasting over ${name}`, answer);
+    await open(md);
+    await everything();
+    await page.keyboard.press('Backspace');
+    await paste(answer);
+    await saved(`deleting ${name}, then pasting`, answer);
+  }
+  await open('## Prices\n\nEnd.');
+  await box.locator('h2').click();
+  await page.keyboard.press('End');
+  await paste('One.\n\nTwo.');
+  await saved('pasting after a heading', '## Prices\n\nOne.\n\nTwo.\n\nEnd.');
+  await open('Start\n\nEnd.');
+  await box.locator('p').first().click();
+  await page.keyboard.press('End');
+  await paste(' and more');
+  await saved('pasting part of a sentence', 'Start and more\n\nEnd.');
+  await open(services);
+  await box.locator('h3').first().click({ clickCount: 3 });
+  await page.keyboard.type('Garden tidy');
+  await box.locator('p').first().click({ clickCount: 3 });
+  await page.keyboard.type('Half a day.');
+  await saved('typing over whole lines', services.replace('Your first service', 'Garden tidy').replace('What it is.', 'Half a day.'));
+  await open('- one\n- two\n- three');
+  await box.locator('li').nth(1).click({ clickCount: 3 });
+  await page.keyboard.type('new');
+  await saved('typing over a line of a list', '- one\n- new\n- three');
+
+  // A part from a change that is no longer in the code.
+  await open('Before.');
+  const { rev, draft } = await read();
+  await page.goto(`${url}/admin/#/pages`);
+  await title(page, 'Pages');
+  const prices = { type: 'prices', rows: [{ name: 'Garden tidy', price: '£120' }] };
+  await request.put(`${url}/api/items/${made.id}`, { headers, data: { rev, doc: { ...draft, blocks: [...draft.blocks, prices] } } });
+  await page.goto(`${url}/admin/#/edit/${made.id}`);
+  await page.getByText('This is a “prices” part').waitFor();
+  await box.click();
+  await everything();
+  await page.keyboard.type('After.');
+  await saved('typing beside a part that isn’t known', 'After.');
+  expect(JSON.stringify((await read()).draft.blocks[1]?.was) === JSON.stringify(prices), where, 'a part that isn’t known was lost');
+
+  await page.goto(`${url}/admin/#/pages`);
+  await title(page, 'Pages');
+  await request.delete(`${url}/api/items/${made.id}`, { headers, data: { rev: (await read()).rev } });
+}
+
 /** Downloads a backup, loses a page and the settings, and puts everything back. */
 async function backUp(page, url, where) {
   const settings = async () => { await page.goto(`${url}/admin/#/settings`); await title(page, 'Settings'); };
@@ -333,6 +425,8 @@ await Promise.all(engines.map(async (engine, index) => {
     console.log(`${engine}: awkward words and pictures`);
     await setup(page, site.url, 'writing', { layout: 'journal', palette: looks[0], font: fonts[0] });
     await write(page, site.url);
+    console.log(`${engine}: pasting and typing over words`);
+    await editWords(page, site.url, `${engine} words`);
     console.log(`${engine}: a backup`);
     await backUp(page, site.url, `${engine} backup`);
 

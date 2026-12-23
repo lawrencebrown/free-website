@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { newBackup, openBackup } from '../public/admin/backup.js';
 import { toMarkdown } from '../public/admin/markdown.js';
-import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, slugify, videoId, wordsOn } from '../public/admin/model.js';
+import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 import { network } from '../src/auth.js';
 import site from '../src/index.js';
@@ -37,8 +37,21 @@ test('words: HTML is shown as text, never run', () => {
   assert.match(toHtml('# Big'), /<h2>/);
 });
 
+test('content: a part this version doesn’t know is kept, never shown, and comes back when it is known', () => {
+  const prices = { type: 'prices', rows: [{ name: 'Garden <b>tidy', price: '£120' }] };
+  const once = clean('page', { title: 'A', blocks: [prices] });
+  assert.deepEqual(once.blocks, [{ type: 'kept', was: prices }]);
+  assert.deepEqual(clean('page', once), once, 'saving again changes nothing');
+  assert.doesNotMatch(drawn([prices]), /tidy|kept/);
+  assert.deepEqual(problems('page', once), []);
+  assert.deepEqual(clean('page', { blocks: [{ type: 'kept', was: { type: 'text', md: 'Back.' } }] }).blocks, [{ type: 'text', md: 'Back.' }]);
+  assert.deepEqual(clean('page', { blocks: [{ type: 'kept' }, { type: 'kept', was: { type: 'kept', was: prices } }] }).blocks, []);
+  const huge = { ...prices, rows: ['x'.repeat(100000)] };
+  assert.match(tooBig({ blocks: [huge] }), /too long/);
+});
+
 test('content: anything unknown or malformed is dropped', () => {
-  const doc = clean('page', { title: 5, evil: 1, blocks: [{ type: 'script' }, null, { type: 'picture', picture: { id: '../x' }, size: 'huge' }] });
+  const doc = clean('page', { title: 5, evil: 1, blocks: [{ type: '<script>' }, { evil: 1 }, 5, null, { type: 'picture', picture: { id: '../x' }, size: 'huge' }] });
   assert.deepEqual(doc.blocks, [{ type: 'picture', picture: null, caption: '', size: 'text' }]);
   assert.equal('evil' in doc, false);
   assert.equal(clean('post', { date: '2026-02-31' }).date, '');

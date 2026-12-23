@@ -2,6 +2,7 @@
 // `draft` is what the owner is working on (null when there is nothing unpublished),
 // `live` is what visitors see (null when it isn't published).
 import { clean, FIXED, isEmpty, pageSlug } from '../public/admin/model.js';
+import { build, FIRST } from '../public/admin/setup.js';
 import { toHtml } from './markdown.js';
 import { starter } from './starter.js';
 
@@ -158,11 +159,14 @@ const markEdited = db => db.prepare("INSERT OR IGNORE INTO meta (key, value) VAL
 
 export const get = async (db, id) => parse(await db.prepare('SELECT * FROM items WHERE id = ?').bind(id).first());
 
+/** `isSample` is a page or article that still has exactly the words the setup gave it. */
 export async function all(db) {
+  const samples = new Map(liveItems(build(await setupAnswers(db) ?? FIRST)).map(({ id, live }) => [id, JSON.stringify(live.blocks)]));
   const { results } = await db.prepare(`SELECT id, kind, slug, rev, coalesce(draft, live)->>'title' AS title, coalesce(draft, live)->>'date' AS date,
     draft IS NOT NULL AS hasDraft, live IS NOT NULL AS isLive,
-    coalesce(draft, live)->>'inMenu' AS inMenu, updated FROM items WHERE kind IN ('page', 'post') ORDER BY pos, id`).all();
-  return results.map(row => ({ ...row, hasDraft: !!row.hasDraft, isLive: !!row.isLive, inMenu: !!row.inMenu }));
+    coalesce(draft, live)->>'inMenu' AS inMenu, CASE WHEN id IN (SELECT value FROM json_each(?)) THEN coalesce(draft, live)->>'blocks' END AS blocks,
+    updated FROM items WHERE kind IN ('page', 'post') ORDER BY pos, id`).bind(JSON.stringify([...samples.keys()])).all();
+  return results.map(({ blocks, ...row }) => ({ ...row, isSample: !!blocks && blocks !== '[]' && blocks === samples.get(row.id), hasDraft: !!row.hasDraft, isLive: !!row.isLive, inMenu: !!row.inMenu }));
 }
 
 export async function create(db, kind, title, start = { blocks: [{ type: 'text', md: '' }] }) {

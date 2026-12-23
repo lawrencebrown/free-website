@@ -34,7 +34,7 @@ Open the confirmation email from each one before you go on.
 6. Scroll down to **ADMIN_PASSWORD** and enter a new password of at least 12 characters. Save it in your password manager. You will use it to edit your website.
 7. Leave all the other boxes as they are and select **Deploy**.
 
-You then see a page of technical messages. You don't need to read them. After about a minute, every stage along the top has a green tick, ending with **Deploying**. Select **Overview**, then **Visit**. If it says **No URLs enabled** and there is no **Visit** button, nothing is wrong. Wait a minute and reload the page.
+You then see a page of technical messages. You don't need to read them. After about a minute, every stage along the top has a green tick, ending with **Deploying**. Select **Overview**, then **Visit**. If it says **No URLs enabled** and there is no **Visit** button, nothing is wrong. Wait a minute and reload the page. If your website says **There is nothing here yet**, wait a few seconds and reload that too.
 
 That is your website. Its address ends in `workers.dev`. Bookmark it.
 
@@ -43,7 +43,7 @@ That is your website. Its address ends in `workers.dev`. Bookmark it.
 1. Open your website and select **Set up my website** at the top. Sign in with your password. The editing page is at your address with `/admin/` on the end, so bookmark that too.
 2. Answer a few questions: what the site is for, which pages you want, the layout, what is on the home page, and the colours. You see your website change as you choose. Select **Create my website** at the end.
 3. Open **Pages**, then **Home**. The sample words say what to write. Change them, choose a picture and select **Publish**.
-4. Do the same for the other pages, and for **Articles** if you chose them.
+4. Do the same for the other pages, and for **Articles** if you chose them. The sample articles are on your website until you change or delete them. The lists say which ones are **still the sample words**.
 5. Open **Settings** to add your phone number and links, then select **Publish**.
 
 You can go through the questions again until you change something. After that, the layout, article list, colours and typeface are in **Settings**, and **New page** offers the same ready-made pages.
@@ -67,7 +67,7 @@ Ask for the words, copy the answer, and paste it into a **Text** box on the edit
 You don't need this to set up your website. You can change words, pictures, colours and the typeface on the editing page. For anything else, ask an AI agent that works in the cloud. It changes the code in your GitHub account, and you approve the change before it goes live.
 
 1. Open [Claude Code](https://claude.ai/code) or [Codex](https://chatgpt.com/codex/cloud) in your browser and sign in. Claude Code needs a paid Claude plan. Check that your ChatGPT plan includes Codex. If you see a page that offers a download, you don't need it. Select **Log in** instead.
-2. Connect GitHub if it asks, and give it access to your website's repository only. If you connected GitHub before you made this website, add the new repository: on GitHub, open [Installed GitHub Apps](https://github.com/settings/installations), select **Configure** beside **Claude** or **ChatGPT Codex Connector**, choose your website under **Select repositories**, then **Save**.
+2. Connect GitHub if it asks, and give it access to your website's repository only. If you connected GitHub before you made this website, add the new repository: on GitHub, open [Installed GitHub Apps](https://github.com/settings/installations), select **Configure** beside **Claude** or **ChatGPT Codex Connector**, choose your website under **Select repositories**, then **Save**. Do this again for each website you make.
 3. In Claude Code, choose that repository. In Codex, leave **Default environment** as it is and name your repository in the message. Then say what you want. For example:
 
    > In my GitHub repository `your-name/your-website`, make the headings larger and put my name in the middle at the top. Show me pictures of the result on a phone and a computer, then open a pull request.
@@ -88,7 +88,7 @@ Your website doesn't change when this project does. If you want what has been ad
 
 3. Look at the preview. It shows sample words in the starting colours, not your own. Then select **Merge pull request**. For a few minutes the website can look mixed up while Cloudflare changes it over. Wait, then reload the page.
 
-Your words, pictures, colours and settings stay as they are. Design changes an agent made for you are replaced, so it lists them and asks which you still want. To go back, open the pull request on GitHub, select **Revert** and merge the new pull request it makes. If you changed anything on the editing page since the update, restore your backup too. That also removes anything you wrote since the backup.
+Your words, pictures, colours and settings stay as they are. Changes an agent made to the design are replaced, so it lists them and asks which you still want. New parts it added to the editing page are kept. To go back, open the pull request on GitHub, select **Revert** and merge the new pull request it makes. If you changed anything on the editing page since the update, restore your backup too. That also removes anything you wrote since the backup.
 
 If the agent says it can't download the files, open its environment settings, allow internet access to `raw.githubusercontent.com`, and ask again in a new chat.
 

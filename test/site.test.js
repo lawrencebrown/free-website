@@ -121,6 +121,10 @@ test('first-time setup: preview, skip, build, again, and never over the owner’
 
   assert.equal((await api('POST', 'setup', { answers: { pages: ['about', 'services', 'articles', 'contact'], layout: 'journal', home: ['latest'] } })).status, 200);
   assert.equal(await state(), 'again');
+  const samples = async () => (await api('GET', 'items')).items.filter(item => item.isSample).map(item => item.id).sort();
+  assert.deepEqual(await samples(), ['about', 'contact', 'first-article', 'home', 'second-article', 'services', 'third-article'], 'the lists say what is still a sample');
+  await edit('services', { blocks: [{ type: 'text', md: 'I dig.' }] });
+  assert.ok(!(await samples()).includes('services'), 'the owner’s own words are not a sample');
   await edit('contact', { title: 'Reach me' });
   assert.equal(await state(), null);
   assert.equal((await api('POST', 'setup', { answers })).status, 409);

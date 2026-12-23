@@ -141,7 +141,8 @@ function signIn(message) {
     }
   },
   h('input', { type: 'text', name: 'username', autocomplete: 'username', value: location.hostname, hidden: true }),
-  h('div', {}, h('label', { class: 'label', for: 'password' }, 'Password'), password), error, h('button', { class: 'primary' }, 'Sign in'));
+  h('div', {}, h('label', { class: 'label', for: 'password' }, 'Password'), password), error, h('button', { class: 'primary' }, 'Sign in'),
+  h('p', { class: 'quiet small' }, 'This is the password you chose for ADMIN_PASSWORD when you created this website. If you have forgotten it, open Workers & Pages in Cloudflare, choose this website, then Settings, then Variables and Secrets. Edit ADMIN_PASSWORD and deploy.'));
   app.replaceChildren(h('main', { class: 'signin' }, h('h1', {}, 'Edit your website'), form));
   password.focus();
 }
@@ -243,7 +244,7 @@ async function listScreen(kind) {
     };
     return h('li', {},
       h('a', { href: `#/edit/${item.id}` }, h('span', { class: 'name' }, item.title || 'No title'),
-        h('span', { class: 'state' }, isPost && item.date ? `${formatDate.format(new Date(`${item.date}T12:00`))} – ` : '', stateOf(item), item.isLive && !isPost && !item.inMenu && item.id !== 'home' ? ', not in the menu' : '')),
+        h('span', { class: 'state' }, isPost && item.date ? `${formatDate.format(new Date(`${item.date}T12:00`))} – ` : '', stateOf(item), item.isSample ? ', still the sample words' : '', item.isLive && !isPost && !item.inMenu && item.id !== 'home' ? ', not in the menu' : '')),
       !isPost && h('div', { class: 'moves' },
         h('button', { class: 'link up', disabled: index === 0, 'aria-label': `Move ${item.title} up`, onclick: move(-1) }, 'Up'),
         h('button', { class: 'link down', disabled: index === found.length - 1, 'aria-label': `Move ${item.title} down`, onclick: move(1) }, 'Down')));
@@ -492,7 +493,7 @@ async function blockList(doc, touch) {
 
   function row(block) {
     const place = () => doc.blocks.indexOf(block);
-    const name = BLOCKS[block.type];
+    const name = BLOCKS[block.type] ?? 'Not shown';
     const move = by => event => {
       const from = place();
       const to = from + by;
@@ -506,7 +507,7 @@ async function blockList(doc, touch) {
       touch();
     };
     const remove = async () => {
-      const empty = !(block.md || block.text || block.picture || block.pictures?.length || block.label || block.url || block.href || block.title);
+      const empty = !(block.was || block.md || block.text || block.picture || block.pictures?.length || block.label || block.url || block.href || block.title);
       if (!empty && !await ask(`Remove this ${name.toLowerCase()}?`, null, 'Remove')) return;
       const next = node.nextElementSibling ?? node.previousElementSibling;
       doc.blocks.splice(place(), 1);
@@ -533,6 +534,7 @@ async function blockList(doc, touch) {
   function body(block) {
     const set = key => value => { block[key] = value; touch(); };
     switch (block.type) {
+      case 'kept': return h('p', {}, `This is a “${block.was.type}” part. Your website can’t show it, because the change that added it is no longer in the code. What you wrote is safe here. To bring it back, ask your AI agent to add that change again.`);
       case 'text': return words(start.get(block) ?? '', set('md'));
       case 'split': return [pictureField('Picture', block, 'picture', touch),
         choices('Picture goes on the', { left: 'Left', right: 'Right' }, block.side, set('side')),
@@ -747,6 +749,28 @@ function words(html, onchange) {
     while (node && node !== box) { if (node.nodeName === tag) return node; node = node.parentNode; }
     return null;
   };
+  const lists = [['UL', 'insertUnorderedList'], ['OL', 'insertOrderedList']];
+  /** Turns the line the cursor is on into an ordinary paragraph. */
+  const plainLine = () => {
+    for (const [tag, command] of lists) if (inside(tag)) document.execCommand(command);
+    if (inside('H2') || inside('H3')) document.execCommand('formatBlock', false, 'P');
+  };
+  /** Selecting a whole line also takes in the start of the next, so typing would join the two. Leave the next one out. */
+  const keepNextLine = () => {
+    const selection = getSelection();
+    if (!selection.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    const all = [...box.querySelectorAll('p, h2, h3, li')];
+    const at = all.findLastIndex(line => line.contains(range.endContainer));
+    if (at < 1 || all[at].contains(range.startContainer)) return;
+    const before = document.createRange();
+    before.setStart(all[at], 0);
+    before.setEnd(range.endContainer, range.endOffset);
+    if (before.toString()) return;
+    range.setEnd(all[at - 1], all[at - 1].childNodes.length);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
   const toggleBlock = tag => () => run('formatBlock', inside(tag) ? 'P' : tag);
 
   const buttons = [
@@ -798,7 +822,10 @@ function words(html, onchange) {
   }
 
   box.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
-  box.addEventListener('input', () => {
+  box.addEventListener('mouseup', event => { if (event.detail > 2) keepNextLine(); });
+  box.addEventListener('input', event => {
+    // Deleting everything can leave an empty heading or list behind, which would catch the next words.
+    if (event.inputType?.startsWith('delete') && !box.textContent.trim()) plainLine();
     // An emptied box has to keep a paragraph, or the browser starts typing outside one.
     if (!box.firstElementChild && !box.textContent) box.innerHTML = '<p><br></p>';
     changed();
@@ -818,7 +845,22 @@ function words(html, onchange) {
     box.focus();
     if (range) { getSelection().removeAllRanges(); getSelection().addRange(range); }
     const oneLine = result.html[0].trim().match(/^<p>((?:(?!<\/?p>)[\s\S])*)<\/p>$/);
-    document.execCommand('insertHTML', false, oneLine ? oneLine[1] : result.html[0]);
+    if (!oneLine) {
+      // Paragraphs put inside a heading or a list would become part of it, so give them a line of their own.
+      if (!getSelection().isCollapsed) document.execCommand('delete');
+      const line = inside('H2') ?? inside('H3') ?? inside('LI');
+      if (line) {
+        if (line.textContent.trim()) {
+          getSelection().selectAllChildren(line);
+          getSelection().collapseToEnd();
+          document.execCommand('insertParagraph');
+        }
+        plainLine();
+      }
+    }
+    // Part of a sentence can start or end with a space.
+    const [before, after] = [/^\s/, /\s$/].map(space => (space.test(markdown) ? ' ' : ''));
+    document.execCommand('insertHTML', false, oneLine ? before + oneLine[1] + after : result.html[0]);
     changed();
   });
   return h('div', { class: 'words' }, h('div', { class: 'tools', role: 'group', 'aria-label': 'Formatting' }, buttons), box);

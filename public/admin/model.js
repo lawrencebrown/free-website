@@ -94,8 +94,18 @@ function block(value) {
     case 'preview': return {
       type: 'preview', href: line(value.href, 2000), title: line(value.title, 200), description: line(value.description), picture: picture(value.picture)
     };
-    default: return null;
+    default: return kept(value);
   }
+}
+
+/**
+ * A part this version doesn't know, such as one an agent added before an update or a revert. It is never shown,
+ * but its words stay in the document, and it works again as soon as block() knows its type.
+ */
+function kept(value) {
+  if (value?.type === 'kept') return value.was?.type && value.was.type !== 'kept' ? block(value.was) : null;
+  if (typeof value?.type !== 'string' || !/^[\w-]{1,40}$/.test(value.type) || JSON.stringify(value).length > 100000) return null;
+  return { type: 'kept', was: value };
 }
 
 const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -113,6 +123,7 @@ export function tooBig(doc) {
   const blocks = Array.isArray(doc?.blocks) ? doc.blocks : [];
   if (blocks.length > 200) return 'This page has more than 200 parts. Split it into two pages.';
   if (blocks.some(item => item?.md?.length > 100000)) return 'One of the texts is too long. Split it into two parts.';
+  if (blocks.some(item => !(item?.type in BLOCKS) && JSON.stringify(item ?? '').length > 99000)) return 'One of the parts is too long. Split it into two.';
   if (blocks.some(item => item?.pictures?.length > MAX_GALLERY)) return `A gallery can have ${MAX_GALLERY} pictures. Put the rest in a second gallery.`;
   return null;
 }

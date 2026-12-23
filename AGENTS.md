@@ -41,12 +41,12 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
-To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `body()` and `blank` in `public/admin/admin.js`. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
+To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `body()` and `blank` in `public/admin/admin.js`. If it holds words, make `isEmpty()` in `model.js` count them. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
 
 ## Keep these true
 
 - **Free, with no payment card.** Use only D1 and KV. R2 needs a card. The free plan allows 10 ms of processor time and 50 database queries per request.
-- **Old content still opens.** The database and backups hold documents saved by earlier versions. `clean()` must accept them. Add columns and tables without removing any, because the database is only created once.
+- **Old content still opens.** The database and backups hold documents saved by earlier versions. `clean()` must accept them. Add columns and tables without removing any, because the database is only created once. A block it doesn't know is kept, not dropped.
 - **Nothing unsafe is shown.** Everything the owner types goes through `escape()`, `link()` or `toHtml()`. Keep the content security policy, with no inline scripts or styles.
 - **The setup never replaces the owner's words.** `applySetup()` only runs while nothing has been edited.
 - **A save never overwrites a newer one.** Every change sends the `rev` it was made from.

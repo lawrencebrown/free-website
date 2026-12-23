@@ -18,7 +18,11 @@ Follow these steps where they differ from the repository's own `AGENTS.md`. An o
    It replaces the project's files and keeps `wrangler.jsonc` and the website's name. If it says `wrangler.jsonc` has other differences, deal with them as it says.
    If the download is blocked, stop. Tell the owner that `raw.githubusercontent.com` must be allowed in this environment's internet settings, along with the npm package registry for step 4, and don't write the files from memory.
 4. Run `npm ci` and `npm test`. Every test must pass. One is skipped on purpose. If you have a browser, look at the site as the new `AGENTS.md` describes. If you don't, tell the owner you haven't seen it.
-5. The script replaces the owner's own design changes. Don't put them back yet. In the pull request, list each one in plain words and ask which they still want on the new design. If nothing was changed, say so.
+5. The script replaces the changes made for the owner.
+   - **Changes that hold their words**, such as a new kind of block or a new field on the editing page: put them back now, in this pull request, and fit them to the new code. Otherwise what they typed there disappears from the website.
+   - **Changes to the look:** don't put them back yet. In the pull request, list each one in plain words and ask which they still want on the new design.
+
+   If nothing was changed, say so.
 6. Commit with the message `Update from free-website`. Open a pull request, and say:
    - to select **Download a backup** in their website's **Settings** before merging
    - what looks or works differently, in a few plain sentences
