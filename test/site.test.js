@@ -301,53 +301,6 @@ test('settings: search, colours and contact details', async () => {
   assert.match(await text('/sitemap.xml'), /\/about\//);
 });
 
-test('a key for Obsidian opens articles and new pictures, and nothing else', async () => {
-  assert.equal((await api('GET', 'key')).made, null);
-  const first = (await api('POST', 'key')).key;
-  const { key } = await api('POST', 'key');
-  assert.ok((await api('GET', 'key')).made);
-  // The plugin sends no cookie and no Origin.
-  const plugin = async (method, address, body, token = key) => {
-    const response = await visit(`/api/${address}`, { method, body: body && (body instanceof Uint8Array ? body : JSON.stringify(body)), headers: { Authorization: `Bearer ${token}` } });
-    return { status: response.status, ...await response.json() };
-  };
-  assert.equal((await plugin('GET', 'items', undefined, first)).status, 401, 'a new key replaces the old one');
-  assert.equal((await plugin('GET', 'items', undefined, 'f'.repeat(64))).status, 401);
-  // A session isn't a key, a key isn't a session, and a bad key isn't rescued by a cookie.
-  assert.equal((await plugin('GET', 'items', undefined, cookie.split('=')[1])).status, 401);
-  assert.equal((await visit('/api/items', { headers: { Cookie: `__Host-session=${key}` } })).status, 401);
-  assert.equal((await api('GET', 'items', undefined, { Authorization: 'Bearer nope' })).status, 401);
-
-  const { items } = await plugin('GET', 'items');
-  assert.ok(items.length && items.every(item => item.kind === 'post' && item.rev));
-
-  const id = crypto.randomUUID();
-  const made = await plugin('POST', 'items', { kind: 'post', id, title: 'From Obsidian' });
-  assert.equal((await plugin('POST', 'items', { kind: 'post', id, title: 'Again' })).draft.title, 'From Obsidian');
-  const saved = await plugin('PUT', `items/${id}`, { rev: made.rev, doc: { ...made.draft, blocks: [{ type: 'text', md: 'Sent' }] } });
-  assert.equal((await plugin('POST', `items/${id}/publish`, { rev: saved.rev })).status, 200);
-  assert.match(await text('/articles/from-obsidian/'), /Sent/);
-
-  const page = await api('POST', 'items', { kind: 'page', id: crypto.randomUUID(), title: 'A page' });
-  assert.equal((await plugin('POST', 'items', { kind: 'post', id: page.id, title: 'x' })).status, 400);
-  for (const [method, address, status] of [
-    ['GET', 'items/home', 404], ['PUT', 'items/settings', 404], ['POST', 'items/home/publish', 404], ['GET', `items/${page.id}`, 404],
-    ['POST', 'items', 400], ['DELETE', `items/${id}`, 403], ['POST', `items/${id}/unpublish`, 403], ['GET', `items/${id}/history`, 403],
-    ['GET', 'export', 403], ['POST', 'import', 403], ['POST', 'order', 403], ['GET', 'pictures', 403], ['DELETE', `pictures/${'a'.repeat(32)}`, 403],
-    ['GET', 'key', 403], ['POST', 'key', 403], ['DELETE', 'key', 403]
-  ]) assert.equal((await plugin(method, address, method === 'GET' ? undefined : { rev: 1, kind: 'page', doc: {} })).status, status, `${method} ${address}`);
-
-  assert.equal((await plugin('PUT', `pictures/${'a'.repeat(32)}/large`, webp)).status, 409, 'a picture already here is never replaced');
-  assert.equal((await plugin('GET', `pictures/${'a'.repeat(32)}`)).alt, 'A tree');
-  const fresh = 'b'.repeat(32);
-  assert.equal((await plugin('GET', `pictures/${fresh}`)).status, 404);
-  assert.equal((await plugin('PUT', `pictures/${fresh}/large`, webp)).status, 200);
-  assert.equal((await plugin('POST', `pictures/${fresh}`, { w: 10, h: 10, name: 'b.jpg' })).status, 200);
-
-  assert.equal((await api('DELETE', 'key', {})).status, 200);
-  assert.equal((await plugin('GET', 'items')).status, 401);
-});
-
 test('a menu with one page in it still shows, and moving, deleting or restoring counts as a change', async () => {
   await publish('home', { inMenu: false });
   for (const id of ['services', 'articles', 'contact']) await publish(id, { inMenu: false });

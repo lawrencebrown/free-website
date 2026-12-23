@@ -58,28 +58,6 @@ export async function isSignedIn(env, request) {
     .bind(await keyed(env.ADMIN_PASSWORD, token), Date.now()).first();
 }
 
-// Obsidian connects with a key instead of the password. There is one at a time, it only opens what
-// allowed() in api.js lists, and changing the password turns it off.
-const KEY = "SELECT value FROM meta WHERE key = 'obsidian'";
-const savedKey = async env => JSON.parse((await env.DB.prepare(KEY).first())?.value ?? 'null');
-
-export async function makeKey(env) {
-  const token = hex(crypto.getRandomValues(new Uint8Array(32)));
-  const value = { hash: await keyed(env.ADMIN_PASSWORD, `key ${token}`), password: await keyed(env.ADMIN_PASSWORD, 'key'), at: new Date().toISOString() };
-  await env.DB.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('obsidian', ?)").bind(JSON.stringify(value)).run();
-  return token;
-}
-export const removeKey = env => env.DB.prepare("DELETE FROM meta WHERE key = 'obsidian'").run();
-/** When the working key was made, or null. */
-export async function keyMade(env) {
-  const saved = await savedKey(env);
-  return saved?.password === await keyed(env.ADMIN_PASSWORD, 'key') ? saved.at : null;
-}
-export async function hasKey(env, request) {
-  const token = request.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
-  return !!token && (await savedKey(env))?.hash === await keyed(env.ADMIN_PASSWORD, `key ${token}`);
-}
-
 export async function signOut(env, request) {
   const token = tokenOf(request);
   if (token && hasPassword(env)) {

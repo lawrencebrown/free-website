@@ -1,7 +1,7 @@
 // /api/* for the editing page (public/admin/).
 import { clean, FIXED, isPictureId, isSample, pageSlug, problems, slugify, tooBig } from '../public/admin/model.js';
 import { build, cleanAnswers, pageDoc } from '../public/admin/setup.js';
-import { hasKey, hasPassword, isSignedIn, keyMade, makeKey, MIN_PASSWORD, removeKey, signIn, signOut } from './auth.js';
+import { hasPassword, isSignedIn, MIN_PASSWORD, signIn, signOut } from './auth.js';
 import { toHtml } from './markdown.js';
 import { page } from './render.js';
 import * as store from './store.js';
@@ -12,21 +12,15 @@ const CONFLICT = 'This was changed in another tab or on another device. Reload t
 const MAX_PICTURE = 5 * 1024 * 1024;
 const SIZES = ['small', 'large'];
 
-/** What the Obsidian plugin's key can do: read, write and publish articles, and add pictures. */
-const allowed = (method, name, id, action) => (name === 'items'
-  ? ['GET', 'POST'].includes(method) && !id || ['GET', 'PUT'].includes(method) && !action || method === 'POST' && action === 'publish'
-  : name === 'pictures' && !!id && ['GET', 'PUT', 'POST'].includes(method));
-
 export async function handleApi(request, env, url) {
   const { method } = request;
   const [name, id, action] = url.pathname.slice('/api/'.length).split('/');
   const route = `${method} ${name}`;
-  // Only this site's own pages can make changes. A key is never sent by a browser on its own, so it can't be misused that way.
-  const byKey = request.headers.has('Authorization');
+  // Only this site's own pages can make changes.
   // The browser sets both of these headers and a page can't change them. A preview link can put the site behind another
   // address, so its own requests don't match by Origin, but they are still marked as coming from the same place.
   const ownPage = request.headers.get('Origin') === url.origin || request.headers.get('Sec-Fetch-Site') === 'same-origin';
-  if (!byKey && method !== 'GET' && !ownPage) return fail(403, 'This only works from the website’s own editing page. Open /admin/ and try again.');
+  if (method !== 'GET' && !ownPage) return fail(403, 'This only works from the website’s own editing page. Open /admin/ and try again.');
   const body = async () => {
     const value = await request.json().catch(() => null);
     return value && typeof value === 'object' ? value : {};
@@ -42,22 +36,16 @@ export async function handleApi(request, env, url) {
   }
   if (route === 'POST logout') return json({ ok: true }, 200, { 'Set-Cookie': await signOut(env, request) });
   if (!hasPassword(env)) return fail(503, 'No password is set.', { setup: MIN_PASSWORD });
-  if (byKey) {
-    if (!await hasKey(env, request)) return fail(401, 'This connection no longer works. Make a new connection code in Settings on your website.');
-    if (!allowed(method, name, id, action)) return fail(403, 'Obsidian can’t do that. Use the editing page.');
-  } else if (!await isSignedIn(env, request)) return fail(401, 'Sign in first.');
+  if (!await isSignedIn(env, request)) return fail(401, 'Sign in first.');
 
   const db = env.DB;
-  const posts = items => (byKey ? items.filter(entry => entry.kind === 'post') : items);
-  if (route === 'GET items' && !id) return json({ items: posts(await store.all(db)), name: (await store.get(db, 'settings')).live.name, setup: byKey ? undefined : await store.setupState(db) });
+  if (route === 'GET items' && !id) return json({ items: await store.all(db), name: (await store.get(db, 'settings')).live.name, setup: await store.setupState(db) });
   if (route === 'POST items' && !id) {
-    const { kind, title, id: chosen, start } = await body();
-    if (!(byKey ? ['post'] : ['page', 'post']).includes(kind)) return fail(400, 'Choose a page or an article.');
-    if (chosen !== undefined && !/^[\w-]{1,64}$/.test(chosen)) return fail(400, 'That id can’t be used.');
-    const made = await store.create(db, kind, title, chosen, kind === 'page' && Object.hasOwn(pageDoc, start) ? pageDoc[start]() : undefined);
-    return made.kind === kind ? json(made) : fail(400, 'That id can’t be used.');
+    const { kind, title, start } = await body();
+    if (!['page', 'post'].includes(kind)) return fail(400, 'Choose a page or an article.');
+    return json(await store.create(db, kind, title, kind === 'page' && Object.hasOwn(pageDoc, start) ? pageDoc[start]() : undefined));
   }
-  if (name === 'items' && id) return item(request, env, id, action, body, byKey);
+  if (name === 'items' && id) return item(request, env, id, action, body);
 
   if (route === 'POST order') {
     const { ids } = await body();
@@ -69,10 +57,7 @@ export async function handleApi(request, env, url) {
     const { texts } = await body();
     return json({ html: (Array.isArray(texts) ? texts.slice(0, 400) : []).map(text => toHtml(String(text))) });
   }
-  if (name === 'pictures') return picture(request, env, id, action, body, byKey);
-  if (route === 'GET key') return json({ made: await keyMade(env) });
-  if (route === 'POST key') return json({ key: await makeKey(env) });
-  if (route === 'DELETE key') return await removeKey(env) && json({ ok: true });
+  if (name === 'pictures') return picture(request, env, id, action, body);
 
   if (route === 'GET setup') return json({ setup: await store.setupState(db), answers: await store.setupAnswers(db) });
   if (route === 'POST setup') {
@@ -91,10 +76,10 @@ export async function handleApi(request, env, url) {
   return fail(404, 'Not found.');
 }
 
-async function item(request, env, id, action, body, byKey) {
+async function item(request, env, id, action, body) {
   const db = env.DB;
   const found = await store.get(db, id);
-  if (!found || (byKey && found.kind !== 'post')) return fail(404, 'This page no longer exists.');
+  if (!found) return fail(404, 'This page no longer exists.');
   const { method } = request;
   if (method === 'GET' && !action) return json(found);
   if (method === 'GET' && action === 'history') return json({ versions: await store.history(db, id) });
@@ -135,16 +120,10 @@ const isWebp = bytes => String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && 
 const isJpeg = bytes => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
 // The browser resizes a picture, sends each size (PUT), then its details (POST).
-async function picture(request, env, id, action, body, byKey) {
+async function picture(request, env, id, action, body) {
   const { method } = request;
   if (method === 'GET' && !id) return json({ pictures: await store.pictures(env.DB) });
   if (!id || isSample(id) || !isPictureId(id)) return fail(400, 'That isn’t a picture.');
-  if (method === 'GET' && !action) {
-    const found = await store.pictureOf(env.DB, id);
-    return found ? json(found) : fail(404, 'That picture isn’t here.');
-  }
-  // Obsidian can add pictures but not change ones that are already here.
-  if (byKey && await store.pictureOf(env.DB, id)) return fail(409, 'That picture is already here.');
   if (method === 'PUT' && SIZES.includes(action)) {
     if (Number(request.headers.get('Content-Length')) > MAX_PICTURE) return fail(413, 'That picture is too big.');
     const bytes = new Uint8Array(await request.arrayBuffer());

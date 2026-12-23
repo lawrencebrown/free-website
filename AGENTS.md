@@ -39,10 +39,9 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `src/markdown.js` | Markdown to safe HTML |
 | `public/admin/` | The editing page. `model.js` is shared with the Worker |
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
-| `public/admin/obsidian/` | The optional Obsidian plugin. Obsidian runs `main.js` as it is. Raise `version` in `manifest.json` when you change it |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |
 
-To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, `body()` and `blank` in `public/admin/admin.js`, and `BLOCKS` in `public/admin/obsidian/main.js`. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
+To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model.js`, `block()` in `src/render.js`, and `body()` and `blank` in `public/admin/admin.js`. If it shows articles, add it to `POSTS` in `src/store.js` too, or it will find none.
 
 ## Keep these true
 
@@ -51,7 +50,6 @@ To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model
 - **Nothing unsafe is shown.** Everything the owner types goes through `escape()`, `link()` or `toHtml()`. Keep the content security policy, with no inline scripts or styles.
 - **The setup never replaces the owner's words.** `applySetup()` only runs while nothing has been edited.
 - **A save never overwrites a newer one.** Every change sends the `rev` it was made from.
-- **The Obsidian key stays limited.** `allowed()` in `src/api.js` lists all it can do. Nothing else on the site may depend on Obsidian.
 - **Older websites can update.** In the project itself, `update/files.txt` must list every file, and a test checks it. If `wrangler.jsonc` needs a change, `update/update.js` tells the agent.
 - **No account details in the repository.** Leave database ids and secrets out of a copy that will be shared. Cloudflare may add ids to the owner's own copy. Leave those in place.
 - **Private and light for visitors.** No trackers, cookies, fonts or scripts from other sites unless the owner asks for one and knows what it means.

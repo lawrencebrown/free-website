@@ -25,6 +25,5 @@ Follow these steps where they differ from the repository's own `AGENTS.md`. An o
    - that their words, pictures, colours and typeface stay as they are
    - that Cloudflare adds a preview link, which shows sample words and pictures in the starting colours and typeface, not their own
    - that they can go back by selecting **Revert** on the pull request after merging it. If they changed anything on the editing page in between, they should then restore the backup, because the older version can't show everything the newer one saves. That also removes anything they wrote since the backup
-   - that anyone who writes in Obsidian needs to update the plugin, if `public/admin/obsidian/` changed. The guide says how.
 
 Don't merge it. The owner does that when they are happy.

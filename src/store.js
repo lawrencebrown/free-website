@@ -165,10 +165,10 @@ export async function all(db) {
   return results.map(row => ({ ...row, hasDraft: !!row.hasDraft, isLive: !!row.isLive, inMenu: !!row.inMenu }));
 }
 
-/** Asking twice with the same id makes one page, so a request whose reply was lost can be sent again. */
-export async function create(db, kind, title, id = crypto.randomUUID(), start = { blocks: [{ type: 'text', md: '' }] }) {
+export async function create(db, kind, title, start = { blocks: [{ type: 'text', md: '' }] }) {
+  const id = crypto.randomUUID();
   const doc = clean(kind, { ...start, title, date: now().slice(0, 10) });
-  await db.prepare(`INSERT OR IGNORE INTO items (id, kind, pos, draft, updated)
+  await db.prepare(`INSERT INTO items (id, kind, pos, draft, updated)
     VALUES (?1, ?2, (SELECT coalesce(max(pos), 0) + 1 FROM items), ?3, ?4)`).bind(id, kind, JSON.stringify(doc), now()).run();
   return get(db, id);
 }
@@ -243,7 +243,6 @@ export const reorder = (db, ids) => db.batch([markEdited(db), db.prepare(`UPDATE
 // ---- Pictures: the details are here, the files are in KV under <id>/<size>.
 
 export const pictures = async db => (await db.prepare('SELECT * FROM pictures ORDER BY at DESC, id').all()).results;
-export const pictureOf = (db, id) => db.prepare('SELECT id, name, alt, w, h FROM pictures WHERE id = ?').bind(id).first();
 export const addPicture = (db, { id, name, alt, w, h }) => db.prepare(
   'INSERT OR REPLACE INTO pictures (id, name, alt, w, h, at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, name, alt, w, h, now()).run();
 /** Titles of the pages, articles or settings that use a picture, published or not. */

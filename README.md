@@ -62,32 +62,6 @@ Ask for the words, copy the answer, and paste it into a **Text** box on the edit
 
 > Write the About page for my website. I am a [job] in [place] and I help [people] with [problem]. Ask me what you need to know first. Use short, plain sentences and don't make anything up.
 
-## Write articles in Obsidian (optional)
-
-Skip this if you are happy with the editing page. [Obsidian](https://obsidian.md) is a free writing app that keeps your notes on your own computer or phone. You have to install it, so it won't suit a computer where you can't add apps.
-
-1. [Install Obsidian](https://obsidian.md/download).
-2. On your website, open `/admin/`, then **Settings**. Under **Write in Obsidian**, select **Download a ready vault**. A vault is a folder of notes.
-3. Unzip the file and move the `Website articles` folder somewhere you will keep it, such as Documents.
-4. In Obsidian, choose **Open folder as vault** and pick that folder. When it asks, select **Trust author and enable plugins**.
-5. Back in your website's **Settings**, select **Make a connection code** and copy it.
-6. In Obsidian, open **Settings**, then **Free Website** near the bottom of the list. Paste the code and select **Connect**.
-
-Then use the globe on the left:
-
-- **Get articles from the website** brings your articles in as notes.
-- **New article** starts one. Drop pictures into the note, each on its own line.
-- **Send as a draft** saves it privately on your website, with a preview.
-- **Publish** makes it live.
-
-Nothing is sent until you choose one of the last two. Words between `%%` marks stay private. Tables can't be shown on the website. If you change the same article in both places, you keep both versions and choose.
-
-The connection code can read, add and change articles, including ones you haven’t published, and add pictures. It can’t do anything else. Treat it like a password. To turn it off, select **Disconnect** in **Settings** on your website.
-
-Do you already have a vault? Select **Download only the plugin**, unzip it, and put the `free-website` folder in your vault's `.obsidian/plugins` folder. Then turn it on in **Settings**, **Community plugins**.
-
-To update the plugin later, download it again and replace only `main.js` and `manifest.json` in that folder. Leave `data.json`, which remembers your articles. Then restart Obsidian. If you use the same vault on two devices, let it finish syncing before you write.
-
 ## Change the design with Claude or Codex
 
 You don't need this to set up your website. You can change words, pictures, colours and the typeface on the editing page. For anything else, ask an AI agent that works in the cloud. It changes the code in your GitHub account, and you approve the change before it goes live.
@@ -122,7 +96,7 @@ If the agent says it can't download the files, open its environment settings, al
 
 - **Back it up.** In **Settings**, select **Download a backup**. Do it after any big change.
 - **Undo a change.** Open the page, select **Earlier versions**, choose one and publish.
-- **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere. If you use Obsidian, make a new connection code afterwards.
+- **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere.
 - **Use your own web address.** You pay a yearly fee for the name, and nothing else changes. Buy it from [Cloudflare](https://dash.cloudflare.com/?to=/:account/domains/register), then open your website in **Workers & Pages**, **Settings**, **Domains & Routes**, and add it as a custom domain.
 
 ## What free covers

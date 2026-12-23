@@ -8,7 +8,6 @@ import { newBackup, openBackup } from '../public/admin/backup.js';
 import { toMarkdown } from '../public/admin/markdown.js';
 import { clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
-import { zip } from '../public/admin/zip.js';
 import { network } from '../src/auth.js';
 import site from '../src/index.js';
 import { sections, toHtml } from '../src/markdown.js';
@@ -237,22 +236,6 @@ test('text boxes: any mix of styles keeps its words and settles after one save',
     assert.equal(plain(back), plain(read(html).body), `${html}\n${markdown}`);
     assert.equal(plain(read(toHtml(fromHtml(toHtml(markdown)))).body), plain(back), html);
   }
-});
-
-test('zip: what goes in comes out', async () => {
-  const bytes = Buffer.from(await zip({ 'a/é.txt': 'hé', 'b.txt': '123456789' }).arrayBuffer());
-  const end = bytes.length - 22;
-  assert.equal(bytes.readUInt32LE(end), 0x06054b50);
-  const found = {};
-  for (let at = bytes.readUInt32LE(end + 16), n = 0; n < bytes.readUInt16LE(end + 10); n++) {
-    const [length, size, start] = [bytes.readUInt16LE(at + 28), bytes.readUInt32LE(at + 24), bytes.readUInt32LE(at + 42)];
-    const name = bytes.toString('utf8', at + 46, at + 46 + length);
-    const data = start + 30 + bytes.readUInt16LE(start + 26);
-    found[name] = bytes.toString('utf8', data, data + size);
-    if (name === 'b.txt') assert.equal(bytes.readUInt32LE(at + 16), 0xcbf43926);
-    at += 46 + length;
-  }
-  assert.deepEqual(found, { 'a/é.txt': 'hé', 'b.txt': '123456789' });
 });
 
 test('backups: come back whole, old ones too, and one cut short is refused', async () => {

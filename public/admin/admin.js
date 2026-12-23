@@ -4,7 +4,6 @@ import { newBackup, openBackup } from './backup.js';
 import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, MAX_GALLERY, pictureUrl, slugify, videoId } from './model.js';
 import { toMarkdown } from './markdown.js';
 import { cleanAnswers, FIRST, HOME, KINDS, LISTS, OPENINGS, pageDoc, PAGES, PALETTES, TYPEFACES } from './setup.js';
-import { zip } from './zip.js';
 
 const app = document.getElementById('app');
 let siteName = '';
@@ -1019,7 +1018,6 @@ function settingsForm(doc, touch, setup) {
       pick('How pages are laid out', LAYOUTS, doc.layout, set('layout')), pick('How articles are listed', LISTS, doc.list, set('list'))),
     section('Look', colours, warning, choices('Typeface', FONTS, doc.font, set('font'))),
     section('Sharing', pictureField('Picture shown when someone shares a link', doc, 'picture', touch)),
-    section('Write in Obsidian (optional)', ...obsidian()),
     section('Backup', h('p', { class: 'quiet' }, 'Your words and pictures are kept in your Cloudflare account. Download a copy now and then.'), backup())
   ];
 }
@@ -1028,64 +1026,6 @@ function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-const START_HERE = `Write your articles here and send them to your website.
-
-1. On your website, open /admin/, then Settings, and make a connection code.
-2. In Obsidian, open Settings, Community plugins, Free Website. Paste the code and select Connect.
-3. Select the globe on the left, then Get articles from the website.
-
-To write one, select the globe, then New article. When you are ready, select Send as a draft or Publish.
-
-Words between two pairs of percent signs are private, like this one: %%a note to yourself%%. They stay in Obsidian.
-`;
-
-/** The plugin, a ready vault that has it, and the code that connects them to this website. */
-function obsidian() {
-  const read = async name => {
-    const response = await fetch(`/admin/obsidian/${name}`);
-    if (!response.ok) throw new Error('The plugin couldn’t be downloaded. Try again in a minute.');
-    return response.text();
-  };
-  const plugin = async folder => ({ [`${folder}manifest.json`]: await read('manifest.json'), [`${folder}main.js`]: await read('main.js') });
-  const vault = () => attempt(async () => saveFile(zip({
-    'Website articles/Start here.md': START_HERE,
-    'Website articles/.obsidian/community-plugins.json': '["free-website"]',
-    ...await plugin('Website articles/.obsidian/plugins/free-website/')
-  }), 'website-articles.zip'));
-  const only = () => attempt(async () => saveFile(zip(await plugin('free-website/')), 'free-website-plugin.zip'));
-
-  const state = h('div', { class: 'stack' });
-  const draw = (made, code) => state.replaceChildren(...[
-    h('p', { class: 'quiet', role: 'status' }, code ? 'Copy this code into Obsidian now. It isn’t shown again. Anyone who has it can publish articles here.'
-      : made ? `Obsidian can connect with the code made on ${formatDate.format(new Date(made))}.` : 'Obsidian isn’t connected.'),
-    code && h('div', { class: 'pair' }, field('Connection code', code, () => {}, { readonly: true, onfocus: event => event.target.select() }), copyButton(code)),
-    h('div', { class: 'actions' },
-      h('button', { onclick: async () => {
-        if (made && !await ask('Make a new code?', 'The code Obsidian uses now stops working.', 'Make a new code')) return;
-        const result = await attempt(() => api('POST', 'key', {}));
-        if (result) { draw(new Date(), `${location.origin}/#${result.key}`); state.querySelector('input').focus(); }
-      } }, made ? 'Make a new code' : 'Make a connection code'),
-      made && h('button', { onclick: async () => {
-        if (await ask('Disconnect Obsidian?', 'Your notes and your website stay as they are.', 'Disconnect') && await attempt(() => api('DELETE', 'key', {}))) draw(null);
-      } }, 'Disconnect'))
-  ].filter(Boolean));
-  api('GET', 'key').then(({ made }) => draw(made), () => state.replaceChildren(h('p', { class: 'quiet' }, 'The connection couldn’t be checked. Reload the page.')));
-
-  return [
-    h('p', { class: 'quiet' }, 'Obsidian is a free writing app for your own computer or phone. Your articles become notes there, and you publish from it. A vault is its name for a folder of notes. You don’t need any of this to use your website.'),
-    h('div', { class: 'actions' }, h('button', { onclick: vault }, 'Download a ready vault'), h('button', { onclick: only }, 'Download only the plugin')),
-    state
-  ];
-}
-function copyButton(text) {
-  const button = h('button', { onclick: () => attempt(async () => {
-    try { await navigator.clipboard.writeText(text); } catch { throw new Error('Select the code and copy it yourself.'); }
-    button.textContent = 'Copied';
-    say('Copied');
-  }) }, 'Copy');
-  return button;
 }
 
 const toBase64 = blob => new Promise((resolve, reject) => {

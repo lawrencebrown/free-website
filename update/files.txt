@@ -16,10 +16,7 @@ public/admin/backup.js
 public/admin/index.html
 public/admin/markdown.js
 public/admin/model.js
-public/admin/obsidian/main.js
-public/admin/obsidian/manifest.json
 public/admin/setup.js
-public/admin/zip.js
 public/assets/fonts/geist-latin-ext.woff2
 public/assets/fonts/geist-latin.woff2
 public/assets/fonts/geist-licence.txt
@@ -44,8 +41,6 @@ src/render.js
 src/starter.js
 src/store.js
 test/browser.js
-test/fake-obsidian.js
-test/obsidian.test.js
 test/site.test.js
 test/unit.test.js
 test/update.test.js
