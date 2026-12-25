@@ -2,9 +2,9 @@
 import { contrast, FONTS, isGoogleCode, link, pictureUrl, sharedPicture, videoId, wordsOn } from '../public/admin/model.js';
 import { escape, sections, toHtml } from './markdown.js';
 import { pathOf } from './store.js';
+import { WORDS, writeDate } from './words.js';
 
-const formatDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
-const time = date => (date ? `<time datetime="${date}">${formatDate.format(new Date(date))}</time>` : '');
+const time = (date, { language }) => (date ? `<time datetime="${date}">${writeDate(date, language)}</time>` : '');
 
 const WIDE = '(min-width: 1280px) 1152px, 100vw';
 const BESIDE = '(min-width: 1280px) 760px, (min-width: 960px) 62vw, 100vw';
@@ -20,9 +20,9 @@ function img(picture, sizes, eager) {
 const shape = picture => (picture.h > picture.w ? ' tall' : '');
 
 /** `list` is how the owner chose to show articles: 'words', 'titles' or 'pictures'. */
-const postList = (posts, level, list) => `<ul class="articles ${list}">${posts.map(post => `<li>
+const postList = (posts, level, list, settings) => `<ul class="articles ${list}">${posts.map(post => `<li>
 <div><h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>${post.description && list !== 'titles' ? `<p>${escape(post.description)}</p>` : ''}</div>
-${time(post.date)}${list === 'pictures' && post.picture ? img(post.picture, SMALL) : ''}</li>`).join('\n')}</ul>`;
+${time(post.date, settings)}${list === 'pictures' && post.picture ? img(post.picture, SMALL) : ''}</li>`).join('\n')}</ul>`;
 const MOST = { words: 3, titles: 6, pictures: 4 };
 
 const featuredIn = (item, posts) => posts.find(post => post.id === item.post) ?? posts[0];
@@ -35,6 +35,7 @@ function button(item) {
 /** One part of a page. `after` is a button that goes under its words. */
 function block(item, { posts, settings, menu, shown, isPost }, index, blocks, after = '') {
   const eager = index < 2;
+  const say = WORDS[settings.language];
   const caption = words => (words ? `<figcaption>${escape(words)}</figcaption>` : '');
   switch (item.type) {
     case 'text': {
@@ -60,7 +61,7 @@ function block(item, { posts, settings, menu, shown, isPost }, index, blocks, af
       return `<div class="block split picture-${item.side}${item.tint ? ' tint' : shape(item.picture)}"><figure>${img(item.picture, item.tint ? '(min-width: 960px) 368px, 100vw' : BESIDE, eager)}</figure>${words}</div>`;
     }
     case 'gallery': return item.pictures.length ? `<figure class="block gallery${['', ' one', ' two'][item.pictures.length] ?? ''}"><ul>${item.pictures.map((picture, at) =>
-      `<li><a href="${pictureUrl(picture.id)}"${picture.alt ? '' : ` aria-label="Picture ${at + 1}, full size"`}>${img(picture, item.pictures.length === 1 ? BESIDE : '(min-width: 960px) 368px, 50vw', eager)}</a></li>`).join('')}</ul>${caption(item.caption)}</figure>` : '';
+      `<li><a href="${pictureUrl(picture.id)}"${picture.alt ? '' : ` aria-label="${say.picture.replace('{n}', at + 1)}"`}>${img(picture, item.pictures.length === 1 ? BESIDE : '(min-width: 960px) 368px, 50vw', eager)}</a></li>`).join('')}</ul>${caption(item.caption)}</figure>` : '';
     case 'quote': return item.text.trim() ? `<figure class="block quote ${item.size === 'small' ? 'small' : 'large'}"><blockquote><p>${escape(item.text).replace(/\n/g, '<br>')}</p></blockquote>${caption(item.by)}</figure>` : '';
     case 'button': return button(item) && `<div class="block">${button(item)}</div>`;
     case 'articles': {
@@ -69,9 +70,9 @@ function block(item, { posts, settings, menu, shown, isPost }, index, blocks, af
       const some = left.slice(0, MOST[list]);
       if (!some.length) return '';
       for (const post of some) shown.add(post);
-      const more = left.length > some.length && !blocks.slice(index + 1).some(other => other.type === 'articles') ? '<p><a href="/articles/">See all articles</a></p>' : '';
+      const more = left.length > some.length && !blocks.slice(index + 1).some(other => other.type === 'articles') ? `<p><a href="/articles/">${say.all}</a></p>` : '';
       return `<section class="block list${item.heading ? ' named' : ''}">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}<div>${
-        postList(some, item.heading ? 3 : 2, list)}${more}</div></section>`;
+        postList(some, item.heading ? 3 : 2, list, settings)}${more}</div></section>`;
     }
     case 'featured': {
       const post = featuredIn(item, posts);
@@ -79,13 +80,13 @@ function block(item, { posts, settings, menu, shown, isPost }, index, blocks, af
       const level = item.heading ? 3 : 2;
       return `<section class="block featured${item.heading ? ' named' : ''}">${item.heading ? `<h2>${escape(item.heading)}</h2>` : ''}${
         post.picture ? `<figure>${img(post.picture, BESIDE, eager)}</figure>` : ''}<div><h${level}><a href="${pathOf('post', post.slug)}">${escape(post.title)}</a></h${level}>${
-        post.description ? `<p>${escape(post.description)}</p>` : ''}${time(post.date)}</div></section>`;
+        post.description ? `<p>${escape(post.description)}</p>` : ''}${time(post.date, settings)}</div></section>`;
     }
     case 'video': {
       const id = videoId(item.url);
       // Nothing is asked of YouTube until someone presses play (public/assets/video.js). Without scripts it is a plain link.
-      return id ? `<figure class="block video"><div class="player${item.picture ? '' : ' empty'}">${item.picture ? img(item.picture, BESIDE, eager) : ''}<a class="button" href="https://www.youtube.com/watch?v=${id}" data-video="${id}">Play video</a></div><figcaption>${
-        item.caption ? `${escape(item.caption.replace(/[.!?]$/, ''))}. ` : ''}Loads from YouTube when you press play.</figcaption></figure>` : '';
+      return id ? `<figure class="block video"><div class="player${item.picture ? '' : ' empty'}">${item.picture ? img(item.picture, BESIDE, eager) : ''}<a class="button" href="https://www.youtube.com/watch?v=${id}" data-video="${id}">${say.play}</a></div><figcaption>${
+        item.caption ? `${escape(item.caption.replace(/[.!?]$/, ''))}. ` : ''}${say.loads}</figcaption></figure>` : '';
     }
     case 'preview': {
       const href = link(item.href);
@@ -131,14 +132,15 @@ function homeTitle({ name, description }) {
 /** Facts for search engines, as schema.org describes them. It is data, never run, and says only what the page shows. */
 function facts(settings, { isHome, article, title, description, url, image, origin }) {
   const who = settings.who && { '@type': settings.who === 'person' ? 'Person' : 'Organization', name: settings.name, url: `${origin}/` };
-  const data = isHome ? { '@type': 'WebSite', name: settings.name, url: `${origin}/`, description: settings.description || undefined, publisher: who || undefined }
-    : article ? { '@type': 'BlogPosting', headline: title, description: description || undefined, image, datePublished: article.date || undefined,
+  const data = isHome ? { '@type': 'WebSite', name: settings.name, inLanguage: settings.language, url: `${origin}/`, description: settings.description || undefined, publisher: who || undefined }
+    : article ? { '@type': 'BlogPosting', headline: title, inLanguage: settings.language, description: description || undefined, image, datePublished: article.date || undefined,
       dateModified: article.changed, mainEntityOfPage: url, author: who || undefined } : null;
   return data ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c')}</script>\n` : '';
 }
 
 export function layout(site, { title, description = '', path, body, from, article, origin, noindex, fresh, saidAbove }) {
   const { settings, menu } = site;
+  const say = WORDS[settings.language];
   origin = mainOrigin(settings, origin);
   const isHome = path === '/';
   // Where the picture for sharing comes from: this page, or the settings.
@@ -164,7 +166,7 @@ export function layout(site, { title, description = '', path, body, from, articl
   const image = share && `${origin}${pictureUrl(share.id, made ? 'share' : 'large')}`;
   const fullTitle = isHome ? homeTitle(settings) : `${title} – ${settings.name}`;
   return `<!doctype html>
-<html lang="en" data-font="${font}">
+<html lang="${settings.language}" data-font="${font}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -188,18 +190,18 @@ ${['geist', 'inter'].includes(font) ? `<link rel="preload" href="/assets/fonts/$
 <link rel="stylesheet" href="/theme.css?${themeKey(settings)}">
 ${facts(settings, { isHome, article, title, description, url: `${origin}${path}`, image: image || undefined, origin })}${body.includes(' data-video=') ? '<script src="/assets/video.js" defer></script>\n' : ''}</head>
 <body class="${look}${isHome ? ' home' : ''}${article ? ' article' : ''}">
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">${say.skip}</a>
 ${fresh ? '<div class="notice"><div class="frame"><p>Your website is online. Next, choose its pages and how it looks.</p><a class="button" href="/admin/">Set up my website</a></div></div>' : ''}
 <header class="frame site-header">
 <a class="site-name" href="/">${escape(settings.name)}</a>
 ${look === 'side' && settings.description && !saidAbove ? `<p>${escape(settings.description)}</p>` : ''}
-${nav ? `<nav aria-label="Main"><ul>${nav}</ul></nav>` : ''}
+${nav ? `<nav aria-label="${say.menu}"><ul>${nav}</ul></nav>` : ''}
 </header>
 <main id="main" tabindex="-1">
 ${body}
 </main>
 ${contact || settings.footer ? `<footer class="site-footer"><div class="frame">
-${contact ? `<h2>Contact</h2>\n<ul>${contact}</ul>` : ''}
+${contact ? `<h2>${say.contact}</h2>\n<ul>${contact}</ul>` : ''}
 ${settings.footer ? `<p>${escape(settings.footer)}</p>` : ''}
 </div></footer>` : ''}
 </body>
@@ -215,9 +217,9 @@ export function page(site, item, doc, origin, options = {}) {
   const blocks = draw(doc.blocks, site, isPost);
   const lead = isPost && doc.picture ? `<figure class="block picture main${shape(doc.picture)}">${img(doc.picture, site.settings.layout === 'journal' ? WIDE : BESIDE, true)}</figure>` : '';
   const index = item.id === 'articles'
-    ? `<div class="block list"><div>${site.posts.length ? postList(site.posts, 2, site.settings.list) : '<p>There are no articles yet.</p>'}</div></div>` : '';
+    ? `<div class="block list"><div>${site.posts.length ? postList(site.posts, 2, site.settings.list, site.settings) : `<p>${WORDS[site.settings.language].none}</p>`}</div></div>` : '';
   const body = isPost
-    ? `<article><header class="block page-title">${heading}${time(doc.date)}</header>${lead}${blocks}</article>`
+    ? `<article><header class="block page-title">${heading}${time(doc.date, site.settings)}</header>${lead}${blocks}</article>`
     : `<header class="block page-title">${heading}</header>${blocks}${index}`;
   return layout(site, {
     title: doc.title, description: describe(doc, site.settings, isHome), path: pathOf(item.kind, item.slug ?? doc.slug),
@@ -229,10 +231,13 @@ export function page(site, item, doc, origin, options = {}) {
   });
 }
 
-export const missing = (site, origin) => layout(site, {
-  title: 'Page not found', path: null, origin, noindex: true,
-  body: '<header class="block page-title"><h1>Page not found</h1></header><div class="block"><p><a href="/">Go to the home page</a></p></div>'
-});
+export function missing(site, origin) {
+  const say = WORDS[site.settings.language];
+  return layout(site, {
+    title: say.missing, path: null, origin, noindex: true,
+    body: `<header class="block page-title"><h1>${say.missing}</h1></header><div class="block"><p><a href="/">${say.home}</a></p></div>`
+  });
+}
 
 export const theme = ({ colours }) => {
   const { background, text, link, accent } = colours;
@@ -253,7 +258,7 @@ export function feed({ settings, posts }, origin) {
     return `<item><title>${escape(post.title)}</title><link>${url}</link><guid>${url}</guid><pubDate>${new Date(post.date).toUTCString()}</pubDate><description>${escape(post.description)}</description></item>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0"><channel><title>${escape(settings.name)}</title><link>${origin}/</link><description>${escape(settings.description)}</description>
+<rss version="2.0"><channel><title>${escape(settings.name)}</title><link>${origin}/</link><description>${escape(settings.description)}</description><language>${settings.language}</language>
 ${items}
 </channel></rss>`;
 }

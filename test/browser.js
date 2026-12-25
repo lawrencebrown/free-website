@@ -14,7 +14,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
-import { FONTS, LAYOUTS } from '../public/admin/model.js';
+import { FONTS, LANGUAGES, LAYOUTS } from '../public/admin/model.js';
 import { KINDS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 
 const OUT = '.wrangler/pictures';
@@ -310,6 +310,33 @@ async function write(page, url) {
   await page.getByRole('link', { name: 'Play video' }).click();
   await page.frameLocator('iframe[title="Video"]').getByText('Player').waitFor();
   expect(asked.length === 1 && asked[0].startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'), where, `the video asked for ${asked}`);
+}
+
+/** Chooses languages with long words and other letters, and checks they fit. Ends in English, as it began. */
+async function translate(page, url, where) {
+  const say = { de: ['Zum Inhalt springen', 'Kontakt'], el: ['Μετάβαση στο περιεχόμενο', 'Επικοινωνία'], uk: ['Перейти до вмісту', 'Контакти'], en: ['Skip to content', 'Contact'] };
+  for (const [language, [skip, contact]] of Object.entries(say)) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${url}/admin/#/settings`);
+    await title(page, 'Settings');
+    await open(page, 'Language');
+    if (language === 'de') {
+      await look(page, `${where} setting`);
+      expect((await page.getByLabel('The language you write in').boundingBox()).height >= 40, where, 'the list of languages is too small to tap');
+    }
+    await page.getByLabel('The language you write in').selectOption({ label: LANGUAGES[language] });
+    await publish(page);
+    await page.goto(url);
+    const seen = await page.evaluate(() => ({ lang: document.documentElement.lang, skip: document.querySelector('.skip').textContent, contact: document.querySelector('.site-footer h2')?.textContent }));
+    expect(seen.lang === language && seen.skip === skip && seen.contact === contact, where, `in ${LANGUAGES[language]} the page says ${JSON.stringify(seen)}`);
+    if (language === 'en') continue;
+    await look(page, `${where} ${language} home`);
+    await page.goto(`${url}/articles/`);
+    await look(page, `${where} ${language} articles`);
+    await page.locator('.articles a').first().click();
+    await page.locator('article').waitFor();
+    await look(page, `${where} ${language} article`);
+  }
 }
 
 /** Pastes and types over words the way people do, and checks what is saved. */
@@ -632,6 +659,8 @@ await Promise.all(engines.map(async (engine, index) => {
     console.log(`${engine}: awkward words and pictures`);
     await setup(page, site.url, 'writing', { layout: 'journal', palette: looks[0], font: fonts[0] });
     await write(page, site.url);
+    console.log(`${engine}: other languages`);
+    await translate(page, site.url, `${engine} language`);
     console.log(`${engine}: pasting and typing over words`);
     await editWords(page, site.url, `${engine} words`);
     console.log(`${engine}: moving things`);

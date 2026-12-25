@@ -124,8 +124,9 @@ figcaption, .block > figcaption { margin-top: 8px; }
 .columns .featured a { text-decoration: underline; }
 
 .quote.large p { color: var(--link); font-size: 24px; line-height: 32px; letter-spacing: -.01em; text-wrap: pretty; }
-.quote.large p::before { content: "“"; }
-.quote.large p::after { content: "”"; }
+/* Each language has its own quotation marks. */
+.quote.large p::before { content: open-quote; }
+.quote.large p::after { content: close-quote; }
 .quote.small > * { max-width: 640px; padding-left: 24px; color: var(--quiet); }
 
 .player { position: relative; display: grid; aspect-ratio: 16 / 9; overflow: hidden; background: var(--tint); }

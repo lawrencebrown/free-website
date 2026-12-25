@@ -39,6 +39,7 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `public/assets/fonts/`, `samples/` | The typefaces, and the photos on a new site |
 | `public/assets/video.js` | Loads a YouTube video when someone presses play. The only script on the public pages |
 | `src/icon.js`, `src/letters.js` | The website's icon: a letter in the owner's colours, until they choose a picture |
+| `src/words.js` | The few words the website adds itself, in each language |
 | `src/store.js` | The database: tables, drafts, publishing, backup |
 | `src/api.js`, `src/auth.js` | What the editing page calls, and signing in |
 | `src/markdown.js` | Markdown to safe HTML |

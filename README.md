@@ -29,7 +29,7 @@ Would you rather do it without an agent? [Follow the steps yourself](#set-it-up)
 - A menu along the top or in a sidebar, and a home page with the parts you pick.
 - Text, pictures, pictures beside text, galleries, quotes, buttons, YouTube videos and link previews to build pages from.
 - An editing page at `/admin/`. Your changes stay private until you select **Publish**. Then they are live at once.
-- Words in any language. The few the website adds itself, such as **Contact** and the months in dates, are in English.
+- Words in any language. The website adds a few itself, such as **Contact** and the months in dates. Choose from 18 languages under **Settings**, then **Language**. In any other language, those few stay in English.
 - No adverts, no cookies for your visitors and no tracking.
 
 ## Set it up

@@ -10,13 +10,14 @@ import { PATHS } from '../public/admin/icons.js';
 import { review } from '../public/admin/review.js';
 import { letterIcon, letterOf } from '../src/icon.js';
 import { toMarkdown } from '../public/admin/markdown.js';
-import { BLOCKS, clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
+import { BLOCKS, clean, contrast, FONTS, LANGUAGES, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
 import { network } from '../src/auth.js';
 import site from '../src/index.js';
 import { sections, toHtml } from '../src/markdown.js';
-import { page, theme, themeKey } from '../src/render.js';
+import { feed, missing, page, theme, themeKey } from '../src/render.js';
 import { liveItems, loadStarter } from '../src/store.js';
+import { WORDS } from '../src/words.js';
 
 test('links: adds what people leave out and refuses anything unsafe', () => {
   assert.equal(link('example.com/book'), 'https://example.com/book');
@@ -237,12 +238,12 @@ test('search engines: facts about the site and its articles, and nothing in them
   const site = { settings: clean('settings', { name: 'Sam </script><b>', description: 'I help people with gardens.', who: 'person' }), menu: [], posts: [] };
   const read = html => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)?.[1] ?? 'null');
   const home = (settings = site.settings) => page({ ...site, settings }, { id: 'home', kind: 'page', slug: '' }, clean('page', { title: 'Home' }), 'https://x.example');
-  assert.deepEqual(read(home()), { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sam </script><b>', url: 'https://x.example/',
+  assert.deepEqual(read(home()), { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sam </script><b>', inLanguage: 'en', url: 'https://x.example/',
     description: 'I help people with gardens.', publisher: { '@type': 'Person', name: 'Sam </script><b>', url: 'https://x.example/' } });
   const doc = clean('post', { title: 'Bulbs', description: 'When to plant.', date: '2026-10-01', picture: { id: 'a'.repeat(32), w: 1800, h: 1200, alt: '' } });
   const post = (published, settings = site.settings) => page({ ...site, settings }, { id: 'p', kind: 'post', slug: 'bulbs', published }, doc, 'https://x.example');
   const later = post('2026-10-05T09:00:00.000Z');
-  assert.deepEqual(read(later), { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: 'Bulbs', description: 'When to plant.',
+  assert.deepEqual(read(later), { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: 'Bulbs', inLanguage: 'en', description: 'When to plant.',
     image: `https://x.example/pictures/${'a'.repeat(32)}/large`, datePublished: '2026-10-01', dateModified: '2026-10-05T09:00:00.000Z',
     mainEntityOfPage: 'https://x.example/articles/bulbs/', author: { '@type': 'Person', name: 'Sam </script><b>', url: 'https://x.example/' } });
   assert.match(later, /article:published_time" content="2026-10-01"[\s\S]*article:modified_time" content="2026-10-05T/);
@@ -250,6 +251,34 @@ test('search engines: facts about the site and its articles, and nothing in them
   // Who it is isn't guessed.
   assert.equal(read(post(undefined, clean('settings', { name: 'Sam' }))).author, undefined);
   assert.equal(read(page(site, { id: 'about', kind: 'page', slug: 'about' }, clean('page', { title: 'About' }), 'https://x.example')), null);
+});
+
+test('language: the words the site adds, its dates and what programs are told follow the setting', () => {
+  assert.deepEqual(Object.keys(WORDS).sort(), Object.keys(LANGUAGES).sort());
+  for (const [language, words] of Object.entries(WORDS)) {
+    assert.deepEqual(Object.keys(words), Object.keys(WORDS.en), language);
+    assert.ok(words.picture.includes('{n}'), language);
+    for (const word of Object.values(words)) assert.doesNotMatch(word, /[<>&"]/, `${language}: goes into the page as it is`);
+    assert.deepEqual(Intl.DateTimeFormat.supportedLocalesOf(language), [language]);
+  }
+  const doc = clean('post', { title: 'Bulbs', date: '2026-10-01', blocks: [{ type: 'video', url: 'https://youtu.be/dQw4w9WgXcQ' }] });
+  const site = language => ({ settings: clean('settings', { name: 'Sam', email: 'sam@x.example', language }), menu: [], posts: [] });
+  const draw = language => page(site(language), { id: 'p', kind: 'post', slug: 'bulbs' }, doc, 'https://x.example');
+  const german = draw('de');
+  for (const part of ['<html lang="de"', '"inLanguage":"de"', '1. Oktober 2026', 'Zum Inhalt springen', '<h2>Kontakt</h2>', 'Video abspielen', 'von YouTube geladen']) assert.ok(german.includes(part), part);
+  assert.match(draw('en-US'), /<html lang="en-US"[\s\S]*October 1, 2026/);
+  // A site from an earlier version, or a language this version doesn't know.
+  for (const other of [undefined, 'xx', '"><b>', 'constructor']) assert.match(draw(other), /<html lang="en"[\s\S]*Skip to content[\s\S]*1 October 2026/);
+  assert.match(missing(site('fr'), 'https://x.example'), /<html lang="fr"[\s\S]*Page introuvable[\s\S]*page d’accueil/);
+  assert.match(feed(site('fr'), 'https://x.example'), /<language>fr<\/language>/);
+});
+
+test('addresses: letters from other languages become plain ones', () => {
+  assert.equal(slugify('Über die Straße'), 'uber-die-strasse');
+  assert.equal(slugify('Smørrebrød på Ærø'), 'smorrebrod-pa-aero');
+  assert.equal(slugify('Łódź'), 'lodz');
+  assert.equal(slugify('IŞIK Kapısı İstanbul'), 'isik-kapisi-istanbul');
+  assert.equal(slugify('Garden™'), 'gardentm');
 });
 
 test('home page title: the name and what they do, when that is short', () => {

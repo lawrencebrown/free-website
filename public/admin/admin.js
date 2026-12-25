@@ -2,7 +2,7 @@
 // changes save as a private draft as you type, and Publish makes the draft live.
 import { newBackup, openBackup } from './backup.js';
 import { icon } from './icons.js';
-import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, isSample, MAX_GALLERY, pictureUrl, sharedPicture, slugify, videoId } from './model.js';
+import { BLOCKS, clean, contrast, FIXED, FONTS, LANGUAGES, LAYOUTS, link, isSample, MAX_GALLERY, pictureUrl, sharedPicture, slugify, videoId } from './model.js';
 import { toMarkdown } from './markdown.js';
 import { review } from './review.js';
 import { cleanAnswers, FIRST, HOME, KINDS, LISTS, OPENINGS, pageDoc, PAGES, PALETTES, TYPEFACES } from './setup.js';
@@ -98,6 +98,14 @@ function field(label, value, onchange, { hint, rows, ...props } = {}) {
 }
 const check = (label, checked, onchange) => h('label', { class: 'check' },
   h('input', { type: 'checkbox', checked, onchange: event => onchange(event.target.checked) }), label);
+/** One choice from a long list. */
+function choose(label, options, value, onchange, hint) {
+  const id = `field-${++fieldCount}`;
+  return h('div', { class: 'field' }, h('label', { class: 'label', for: id }, label),
+    h('select', { id, 'aria-describedby': `${id}-hint`, onchange: event => onchange(event.target.value) },
+      Object.entries(options).map(([key, name]) => h('option', { value: key, selected: key === value, lang: key }, name))),
+    h('p', { class: 'hint small', id: `${id}-hint` }, hint));
+}
 /** Two or three short choices beside each other. */
 function choices(label, options, value, onchange) {
   const name = `choice-${++fieldCount}`;
@@ -1491,6 +1499,8 @@ function settingsParts(doc, touch, setup) {
       field('Description', doc.description, set('description'), { rows: 2, maxlength: 300, hint: 'One sentence for search results. If it is short, it is also in the title of your home page.' }),
       choices('The name belongs to', { person: 'A person', business: 'A business or group' }, doc.who, set('who')),
       h('p', { class: 'hint small' }, 'Search engines are told who writes your articles.')) },
+    { key: 'language', name: 'Language', detail: () => LANGUAGES[doc.language], draw: () => card(choose('The language you write in', LANGUAGES, doc.language, set('language'),
+      'Tells search engines and screen readers. It also changes the dates and the few words the website adds itself, such as “Contact”. It doesn’t translate your own words or the names of your pages.')) },
     { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => [card(check('Let Google and other search engines show this site', doc.searchable, set('searchable')),
       field('Code from Google', doc.google, set('google'), { maxlength: 1000, autocapitalize: 'off', spellcheck: false,
         hint: 'Optional. Google Search Console asks you to prove the website is yours. Choose HTML tag there, copy the whole tag, paste it here and publish.' })), searchReview(doc)] },

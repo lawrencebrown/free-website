@@ -16,6 +16,12 @@ export const BLOCKS = {
 
 /** The site sends Geist and Inter itself. The rest are on each visitor's device already. */
 export const FONTS = { geist: 'Geist', inter: 'Inter', system: 'The one on each visitor’s device', humanist: 'Warm', rounded: 'Rounded' };
+/** The first one is what a site uses until its owner chooses. src/words.js has the words the site adds itself in each. */
+export const LANGUAGES = {
+  en: 'English', 'en-US': 'English, with American dates', cs: 'Čeština', da: 'Dansk', de: 'Deutsch', el: 'Ελληνικά', es: 'Español', fr: 'Français',
+  it: 'Italiano', hu: 'Magyar', nl: 'Nederlands', nb: 'Norsk', pl: 'Polski', 'pt-BR': 'Português (Brasil)', 'pt-PT': 'Português (Portugal)',
+  ro: 'Română', fi: 'Suomi', sv: 'Svenska', tr: 'Türkçe', uk: 'Українська'
+};
 export const LAYOUTS = {
   columns: { name: 'Columns', hint: 'Names of sections on the left, the rest beside them. Suits most websites.' },
   journal: { name: 'Journal', hint: 'Your newest article is large, with the others in a dated list.' },
@@ -36,8 +42,11 @@ const line = (value, max = 300) => text(value, max).replace(/\s+/g, ' ').trim();
 const list = (value, max) => (Array.isArray(value) ? value : []).slice(0, max);
 const oneOf = (value, options) => (options.includes(value) ? value : options[0]);
 
+// Letters that are not a plain letter with an accent.
+const LETTERS = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
+
 export function slugify(value) {
-  return line(value).normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
+  return line(value).toLowerCase().replace(/[ßæœøłđðþı]/g, letter => LETTERS[letter]).normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
     .replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     .slice(0, 72).replace(/-$/, '');
 }
@@ -145,6 +154,7 @@ export function clean(kind, doc = {}) {
 function fields(kind, doc) {
   if (kind === 'settings') {
     return {
+      language: oneOf(doc.language, Object.keys(LANGUAGES)),
       // Nothing is said about who it is until the owner chooses.
       who: oneOf(doc.who, ['', 'person', 'business']),
       name: line(doc.name, 120), description: line(doc.description), footer: line(doc.footer),

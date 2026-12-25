@@ -52,6 +52,7 @@ src/markdown.js
 src/render.js
 src/starter.js
 src/store.js
+src/words.js
 test/browser.js
 test/site.test.js
 test/unit.test.js
