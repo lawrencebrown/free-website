@@ -233,6 +233,44 @@ test('sharing: the copy only counts while it is of the picture the page shows', 
   assert.doesNotMatch(draw({ id: 'words', slug: 'words' }, clean('page', { title: 'Words' }), clean('settings', { name: 'Sam' })), /og:image/);
 });
 
+test('search engines: facts about the site and its articles, and nothing in them can run', () => {
+  const site = { settings: clean('settings', { name: 'Sam </script><b>', description: 'I help people with gardens.', who: 'person' }), menu: [], posts: [] };
+  const read = html => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)?.[1] ?? 'null');
+  const home = (settings = site.settings) => page({ ...site, settings }, { id: 'home', kind: 'page', slug: '' }, clean('page', { title: 'Home' }), 'https://x.example');
+  assert.deepEqual(read(home()), { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sam </script><b>', url: 'https://x.example/',
+    description: 'I help people with gardens.', publisher: { '@type': 'Person', name: 'Sam </script><b>', url: 'https://x.example/' } });
+  const doc = clean('post', { title: 'Bulbs', description: 'When to plant.', date: '2026-10-01', picture: { id: 'a'.repeat(32), w: 1800, h: 1200, alt: '' } });
+  const post = (published, settings = site.settings) => page({ ...site, settings }, { id: 'p', kind: 'post', slug: 'bulbs', published }, doc, 'https://x.example');
+  const later = post('2026-10-05T09:00:00.000Z');
+  assert.deepEqual(read(later), { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: 'Bulbs', description: 'When to plant.',
+    image: `https://x.example/pictures/${'a'.repeat(32)}/large`, datePublished: '2026-10-01', dateModified: '2026-10-05T09:00:00.000Z',
+    mainEntityOfPage: 'https://x.example/articles/bulbs/', author: { '@type': 'Person', name: 'Sam </script><b>', url: 'https://x.example/' } });
+  assert.match(later, /article:published_time" content="2026-10-01"[\s\S]*article:modified_time" content="2026-10-05T/);
+  assert.doesNotMatch(post('2026-10-01T09:00:00.000Z'), /modified/i);
+  // Who it is isn't guessed.
+  assert.equal(read(post(undefined, clean('settings', { name: 'Sam' }))).author, undefined);
+  assert.equal(read(page(site, { id: 'about', kind: 'page', slug: 'about' }, clean('page', { title: 'About' }), 'https://x.example')), null);
+});
+
+test('home page title: the name and what they do, when that is short', () => {
+  const title = (name, description) => /<title>(.*)<\/title>/.exec(page({ settings: clean('settings', { name, description }), menu: [], posts: [] }, { id: 'home', kind: 'page', slug: '' }, clean('page', { title: 'Home' }), 'https://x.example'))[1];
+  assert.equal(title('Sam', 'Garden design in Leeds.'), 'Sam – Garden design in Leeds');
+  assert.equal(title('Sam', 'I help people all over the north of England with their very first garden.'), 'Sam');
+  assert.equal(title('Sam', 'Sam designs gardens.'), 'Sam');
+  assert.equal(title('Sam', ''), 'Sam');
+});
+
+test('the first picture is fetched early, and only that one', () => {
+  for (const [slug, kind] of [['', 'page'], ['your-first-article', 'post']]) {
+    const site = loadStarter(kind, slug);
+    const html = page(site, site.item, site.item.live, 'https://x.example');
+    assert.equal(html.split('fetchpriority="high"').length, 2);
+    assert.match(/<img [^>]*>/.exec(html)[0], /fetchpriority="high"/);
+  }
+  assert.match(theme({ colours: PALETTES.night.colours }), /color-scheme: dark/);
+  assert.match(theme({ colours: PALETTES.green.colours }), /color-scheme: light/);
+});
+
 test('icon: any name gets one, and it is a whole PNG', () => {
   for (const [name, letter] of [['sam jones', 'S'], ['“Élan”', 'E'], ['3 Bees', '3'], ['山田', ''], ['Жук', ''], ['', ''], ['🌱', '']]) assert.equal(letterOf(name), letter, name);
   for (const { colours } of Object.values(PALETTES)) {
@@ -262,7 +300,8 @@ test('every starter page draws, with one h1 and escaped words', () => {
     site.settings.name = '"><script>';
     const html = page(site, site.item, site.item.live, 'https://example.com');
     assert.equal(html.match(/<h1/g).length, 1, slug);
-    assert.doesNotMatch(html, /<script/);
+    // Facts for search engines are data, which browsers never run.
+    assert.doesNotMatch(html, /<script(?! type="application\/ld\+json">)/);
     assert.doesNotMatch(html, /undefined|\[object|null"/);
   }
 });

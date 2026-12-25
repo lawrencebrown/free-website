@@ -129,7 +129,7 @@ If the agent says it can't download the files, open its environment settings, al
 
 If you want [your own web address](#use-your-own-web-address), set that up first.
 
-1. On the editing page, open **Settings**, then **Search engines**. It lists pages that still have sample words, or a picture with no description. Put those right first. Then tick **Let Google and other search engines show this site** and publish.
+1. On the editing page, open **Settings**, then **Search engines**. It lists pages that still have sample words, or a picture with no description. Put those right first. Under **Name and description**, write one short sentence about what you do and say whether the name belongs to a person or a business. Then go back and tick **Let Google and other search engines show this site** and publish.
 2. Open [Google Search Console](https://search.google.com/search-console) and sign in with a Google account. It is free. Choose **URL prefix** and enter your website's address, starting with `https://`.
 3. Google asks you to prove the website is yours. Choose **HTML tag** and copy the whole tag.
 4. Go back to **Settings**, **Search engines**, paste it under **Code from Google**, and publish. Then select **Verify** in Search Console. Leave the code there afterwards.

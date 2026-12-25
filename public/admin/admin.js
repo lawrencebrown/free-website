@@ -1488,7 +1488,9 @@ function settingsParts(doc, touch, setup) {
   const palette = () => Object.values(PALETTES).find(option => same(option.colours))?.name ?? 'Your own colours';
   return [
     { key: 'name', name: 'Name and description', detail: () => doc.name, draw: () => card(field('Name of your site', doc.name, set('name'), { maxlength: 120 }),
-      field('Description', doc.description, set('description'), { rows: 2, maxlength: 300, hint: 'One sentence for search results.' })) },
+      field('Description', doc.description, set('description'), { rows: 2, maxlength: 300, hint: 'One sentence for search results. If it is short, it is also in the title of your home page.' }),
+      choices('The name belongs to', { person: 'A person', business: 'A business or group' }, doc.who, set('who')),
+      h('p', { class: 'hint small' }, 'Search engines are told who writes your articles.')) },
     { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => [card(check('Let Google and other search engines show this site', doc.searchable, set('searchable')),
       field('Code from Google', doc.google, set('google'), { maxlength: 1000, autocapitalize: 'off', spellcheck: false,
         hint: 'Optional. Google Search Console asks you to prove the website is yours. Choose HTML tag there, copy the whole tag, paste it here and publish.' })), searchReview(doc)] },

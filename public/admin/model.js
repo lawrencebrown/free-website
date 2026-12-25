@@ -145,6 +145,8 @@ export function clean(kind, doc = {}) {
 function fields(kind, doc) {
   if (kind === 'settings') {
     return {
+      // Nothing is said about who it is until the owner chooses.
+      who: oneOf(doc.who, ['', 'person', 'business']),
       name: line(doc.name, 120), description: line(doc.description), footer: line(doc.footer),
       email: line(doc.email, 200), phone: line(doc.phone, 40),
       links: list(doc.links, 12).map(item => ({ label: line(item?.label, 80), href: line(item?.href, 2000) })),
@@ -227,4 +229,4 @@ export function wordsOn(under, { background, text }) {
 
 /** `size` is large, small or share: a JPEG of 1200 by 630, for programs that show a link. */
 export const pictureUrl = (id, size = 'large') => (id === 'sample' ? '/assets/sample.png'
-  : isSample(id) ? `/assets/samples/${id.slice('sample-'.length)}.webp` : `/pictures/${id}/${size}`);
+  : isSample(id) ? `/assets/samples/${id.slice('sample-'.length)}${size === 'small' ? '-small' : ''}.webp` : `/pictures/${id}/${size}`);

@@ -299,7 +299,7 @@ test('pictures: upload, show, refuse other files, keep while in use', async () =
 test('settings: search, colours and contact details', async () => {
   await publish('settings', { name: 'Sam & Co', email: 'sam@example.com', phone: '+44 (0)20 7946 0000', searchable: true, colours: { background: '#ffffff', text: '#222222', link: '#005500' } });
   const home = await text('/');
-  assert.match(home, /<title>Sam &amp; Co<\/title>/);
+  assert.match(home, /<title>Sam &amp; Co – One sentence about what you do/);
   assert.match(home, /href="tel:\+442079460000"/);
   assert.doesNotMatch(home, /noindex/);
   assert.match(await text('/theme.css'), /--link: #005500/);

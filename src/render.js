@@ -1,5 +1,5 @@
 // Draws the public pages. The look is in public/assets/site.css.
-import { FONTS, isGoogleCode, isSample, link, pictureUrl, sharedPicture, videoId, wordsOn } from '../public/admin/model.js';
+import { contrast, FONTS, isGoogleCode, link, pictureUrl, sharedPicture, videoId, wordsOn } from '../public/admin/model.js';
 import { escape, sections, toHtml } from './markdown.js';
 import { pathOf } from './store.js';
 
@@ -13,7 +13,7 @@ const SMALL = '(min-width: 960px) 172px, 80px';
 function img(picture, sizes, eager) {
   const { id, w, h, alt } = picture;
   const small = w >= h ? 800 : Math.round(800 * w / h);
-  const srcset = isSample(id) || w <= small ? '' : ` srcset="${pictureUrl(id, 'small')} ${small}w, ${pictureUrl(id)} ${w}w" sizes="${sizes}"`;
+  const srcset = id === 'sample' || w <= small ? '' : ` srcset="${pictureUrl(id, 'small')} ${small}w, ${pictureUrl(id)} ${w}w" sizes="${sizes}"`;
   return `<img src="${pictureUrl(id)}"${srcset} width="${w}" height="${h}" alt="${escape(alt)}"${eager ? '' : ' loading="lazy"'}>`;
 }
 /** A picture that is taller than wide gets less room, so it doesn't fill the screen. */
@@ -122,6 +122,21 @@ function describe(doc, settings, isHome) {
 /** The address search engines and shared links should use. */
 export const mainOrigin = (settings, origin) => (settings.address ? `https://${settings.address}` : origin);
 
+/** The title of the home page: the name, then what they do when that is short enough to be shown whole. */
+function homeTitle({ name, description }) {
+  const about = description.replace(/\.$/, '');
+  return about && about.length <= 60 && !about.includes(name) ? `${name} – ${about}` : name;
+}
+
+/** Facts for search engines, as schema.org describes them. It is data, never run, and says only what the page shows. */
+function facts(settings, { isHome, article, title, description, url, image, origin }) {
+  const who = settings.who && { '@type': settings.who === 'person' ? 'Person' : 'Organization', name: settings.name, url: `${origin}/` };
+  const data = isHome ? { '@type': 'WebSite', name: settings.name, url: `${origin}/`, description: settings.description || undefined, publisher: who || undefined }
+    : article ? { '@type': 'BlogPosting', headline: title, description: description || undefined, image, datePublished: article.date || undefined,
+      dateModified: article.changed, mainEntityOfPage: url, author: who || undefined } : null;
+  return data ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...data }).replace(/</g, '\\u003c')}</script>\n` : '';
+}
+
 export function layout(site, { title, description = '', path, body, from, article, origin, noindex, fresh, saidAbove }) {
   const { settings, menu } = site;
   origin = mainOrigin(settings, origin);
@@ -146,7 +161,8 @@ export function layout(site, { title, description = '', path, body, from, articl
     settings.phone && `<li>${phone ? `<a href="${escape(phone)}">${escape(settings.phone)}</a>` : escape(settings.phone)}</li>`,
     ...settings.links.map(item => link(item.href) && `<li><a href="${escape(link(item.href))}">${escape(item.label)}</a></li>`)
   ].filter(Boolean).join('');
-  const fullTitle = isHome ? settings.name : `${title} – ${settings.name}`;
+  const image = share && `${origin}${pictureUrl(share.id, made ? 'share' : 'large')}`;
+  const fullTitle = isHome ? homeTitle(settings) : `${title} – ${settings.name}`;
   return `<!doctype html>
 <html lang="en" data-font="${font}">
 <head>
@@ -160,7 +176,7 @@ ${noindex || !settings.searchable ? '<meta name="robots" content="noindex">' : `
 <meta property="og:type" content="${article ? 'article' : 'website'}">
 <meta property="og:site_name" content="${escape(settings.name)}">
 ${path ? `<meta property="og:url" content="${origin}${path}">` : ''}
-${share ? `<meta property="og:image" content="${origin}${pictureUrl(share.id, made ? 'share' : 'large')}">
+${article?.date ? `<meta property="article:published_time" content="${article.date}">\n` : ''}${article?.changed ? `<meta property="article:modified_time" content="${article.changed}">\n` : ''}${share ? `<meta property="og:image" content="${image}">
 <meta property="og:image:width" content="${made ? 1200 : share.w}">
 <meta property="og:image:height" content="${made ? 630 : share.h}">
 ${share.alt ? `<meta property="og:image:alt" content="${escape(share.alt)}">\n` : ''}<meta name="twitter:card" content="summary_large_image">` : ''}
@@ -170,7 +186,7 @@ ${isHome && isGoogleCode(settings.google) ? `<meta name="google-site-verificatio
 ${['geist', 'inter'].includes(font) ? `<link rel="preload" href="/assets/fonts/${font}-latin.woff2" as="font" type="font/woff2" crossorigin>` : ''}
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/theme.css?${themeKey(settings)}">
-${body.includes(' data-video=') ? '<script src="/assets/video.js" defer></script>\n' : ''}</head>
+${facts(settings, { isHome, article, title, description, url: `${origin}${path}`, image: image || undefined, origin })}${body.includes(' data-video=') ? '<script src="/assets/video.js" defer></script>\n' : ''}</head>
 <body class="${look}${isHome ? ' home' : ''}${article ? ' article' : ''}">
 <a class="skip" href="#main">Skip to content</a>
 ${fresh ? '<div class="notice"><div class="frame"><p>Your website is online. Next, choose its pages and how it looks.</p><a class="button" href="/admin/">Set up my website</a></div></div>' : ''}
@@ -206,7 +222,8 @@ export function page(site, item, doc, origin, options = {}) {
   return layout(site, {
     title: doc.title, description: describe(doc, site.settings, isHome), path: pathOf(item.kind, item.slug ?? doc.slug),
     // On the home page, the one chosen in the settings comes first.
-    body, from: isHome && site.settings.picture ? site.settings : doc, article: isPost, origin, fresh: isHome && site.fresh,
+    // The first picture is usually the largest thing on the screen, so browsers should fetch it early.
+    body: body.replace(/<img (?![^>]*loading="lazy")/, '<img fetchpriority="high" '), from: isHome && site.settings.picture ? site.settings : doc, article: isPost && { date: doc.date, changed: item.published?.slice(0, 10) > doc.date ? item.published : undefined }, origin, fresh: isHome && site.fresh,
     // The setup uses the description as the first heading, so a sidebar beside it needn't say it again.
     saidAbove: isHome && doc.heading === site.settings.description.replace(/\.$/, ''), ...options
   });
@@ -219,7 +236,8 @@ export const missing = (site, origin) => layout(site, {
 
 export const theme = ({ colours }) => {
   const { background, text, link, accent } = colours;
-  return `:root { --background: ${background}; --text: ${text}; --link: ${link}; --on-link: ${wordsOn(link, colours)}; --accent: ${accent}; --on-accent: ${wordsOn(accent, colours)}; }\n`;
+  const scheme = contrast(background, '#ffffff') > contrast(background, '#000000') ? 'dark' : 'light';
+  return `:root { color-scheme: ${scheme}; --background: ${background}; --text: ${text}; --link: ${link}; --on-link: ${wordsOn(link, colours)}; --accent: ${accent}; --on-accent: ${wordsOn(accent, colours)}; }\n`;
 };
 /** The colours, then a mark that changes when theme() writes them differently, so browsers can keep the file. */
 export function themeKey({ colours }) {
