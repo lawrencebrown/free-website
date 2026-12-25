@@ -101,6 +101,10 @@ async function item(request, env, id, action, body) {
     const doc = found.draft ?? found.live;
     const checked = await store.checkWithSite(db, found, doc);
     const fix = [...problems(found.kind, doc), ...checked.problems];
+    // Being here at that address proves it works, so visitors are never sent to one that doesn't.
+    if (doc.address && doc.address !== found.live?.address && doc.address !== new URL(request.url).hostname) {
+      fix.push(`Open the editing page at https://${doc.address}/admin/ to make that the main address.`);
+    }
     if (fix.length) return fail(422, fix.join(' '), { problems: fix });
     return await store.publish(db, found, rev, doc) ? json({ ...await store.get(db, id), notes: checked.notes, unlisted: checked.unlisted }) : done(false);
   }
@@ -117,6 +121,7 @@ async function item(request, env, id, action, body) {
 }
 
 const isWebp = bytes => String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+const isPng = bytes => String.fromCharCode(...bytes.slice(1, 8)) === 'PNG\r\n\x1a\n' && bytes[0] === 0x89;
 const isJpeg = bytes => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
 // The browser resizes a picture, sends each size (PUT), then its details (POST).
@@ -127,7 +132,7 @@ async function picture(request, env, id, action, body) {
   if (method === 'PUT' && SIZES.includes(action)) {
     if (Number(request.headers.get('Content-Length')) > MAX_PICTURE) return fail(413, 'That picture is too big.');
     const bytes = new Uint8Array(await request.arrayBuffer());
-    const type = isWebp(bytes) ? 'image/webp' : isJpeg(bytes) ? 'image/jpeg' : null;
+    const type = isWebp(bytes) ? 'image/webp' : isJpeg(bytes) ? 'image/jpeg' : isPng(bytes) ? 'image/png' : null;
     if (!type || bytes.length > MAX_PICTURE) return fail(400, 'That picture couldn’t be read. Try a JPEG or PNG.');
     try {
       await env.PICTURES.put(`${id}/${action}`, bytes, { metadata: { type } });
@@ -188,6 +193,10 @@ async function restore(db, backup) {
   }
   const redirects = (Array.isArray(backup.redirects) ? backup.redirects : [])
     .filter(entry => /^\/[a-z0-9/-]+\/$/.test(entry?.path) && seen.has(entry.item)).map(({ path, item }) => ({ path, item }));
+  // Another website's backup, or one from before the address changed, must not send visitors somewhere else.
+  const { address } = clean('settings', (await store.get(db, 'settings')).live);
+  const settings = items.find(entry => entry.id === 'settings');
+  for (const doc of [settings.live, settings.draft]) if (doc) doc.address = address;
   await store.importAll(db, items, redirects);
   return json({ ok: true });
 }

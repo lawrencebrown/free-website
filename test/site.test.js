@@ -305,6 +305,65 @@ test('settings: search, colours and contact details', async () => {
   assert.match(await text('/sitemap.xml'), /\/about\//);
 });
 
+test('the main address: only one that works can be chosen, and visitors at any other are sent to it', async () => {
+  // Visitors' side of the connection is encrypted, which the copy on this computer can't show any other way.
+  const at = (address, { headers, ...options } = {}) => worker.fetch(address, { redirect: 'manual', headers: { 'X-Forwarded-Proto': 'https', ...headers }, ...options });
+  const own = 'https://www.example.com';
+  assert.equal((await at(`${own}/about/`)).status, 200);
+  const refused = await publish('settings', { address: 'www.example.com' });
+  assert.equal(refused.status, 422);
+  assert.match(refused.error, /https:\/\/www\.example\.com\/admin\//);
+  // The same thing, asked for at that address.
+  const { rev } = await api('GET', 'items/settings');
+  const headers = { 'Sec-Fetch-Site': 'same-origin', Cookie: cookie };
+  assert.equal((await at(`${own}/api/items/settings/publish`, { method: 'POST', headers, body: JSON.stringify({ rev }) })).status, 200);
+  for (const [path, to] of [['/', '/'], ['/about/?a=1', '/about/?a=1'], ['/nope/', '/nope/'], ['/sitemap.xml', '/sitemap.xml'], ['/robots.txt', '/robots.txt']]) {
+    const response = await at(`https://my-website.sam.workers.dev${path}`);
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('Location'), own + to);
+    assert.notEqual((await at(own + path)).status, 301, path);
+  }
+  // The owner can always get back in, and the page being edited needs its colours and icon.
+  for (const path of ['/admin/', '/theme.css', '/icon.png']) assert.equal((await at(`https://my-website.sam.workers.dev${path}`)).status, 200, path);
+  assert.match(await text('/'), /rel="canonical" href="https:\/\/www\.example\.com\/"/);
+  assert.match(await text('/sitemap.xml'), /<loc>https:\/\/www\.example\.com\/about\//);
+  assert.match(await text('/robots.txt'), /Sitemap: https:\/\/www\.example\.com/);
+  // A backup never changes where visitors are sent.
+  const backup = await api('GET', 'export');
+  backup.items.find(item => item.id === 'settings').live.address = 'old.example.com';
+  assert.equal((await api('POST', 'import', backup)).status, 200);
+  assert.equal((await api('GET', 'items/settings')).live.address, 'www.example.com');
+  assert.equal((await publish('settings', { address: '' })).status, 200);
+  assert.equal((await at('https://my-website.sam.workers.dev/')).status, 200);
+});
+
+test('the code from Google goes on the home page, and a wrong one is reported', async () => {
+  const code = 'abcDEF123-_abcDEF123-_abcDEF123-_abcDEF1234';
+  await publish('settings', { google: `<meta name="google-site-verification" content="${code}" />` });
+  assert.match(await text('/'), new RegExp(`<meta name="google-site-verification" content="${code}">`));
+  assert.doesNotMatch(await text('/about/'), /google-site-verification/);
+  assert.match((await publish('settings', { google: 'google123.html' })).error, /HTML tag/);
+  await publish('settings', { google: '' });
+  assert.doesNotMatch(await text('/'), /google-site-verification/);
+});
+
+test('the icon: a letter until a picture is chosen, at the addresses browsers and phones ask for', async () => {
+  const read = async path => { const response = await visit(path); return [response.headers.get('Content-Type'), new Uint8Array(await response.arrayBuffer())]; };
+  assert.match(await text('/'), /rel="icon" href="\/icon\.png"/);
+  const [type, letter] = await read('/icon.png');
+  assert.equal(type, 'image/png');
+  for (const path of ['/favicon.ico', '/apple-touch-icon.png']) assert.deepEqual((await read(path))[1], letter, path);
+  const id = 'd'.repeat(32);
+  for (const size of ['large', 'small']) assert.equal((await api('PUT', `pictures/${id}/${size}`, letter)).status, 200);
+  await api('POST', `pictures/${id}`, { w: 512, h: 512, name: 'Icon', alt: '' });
+  await publish('settings', { name: 'Zoe', icon: { id, w: 512, h: 512, alt: '' } });
+  assert.deepEqual((await read('/icon.png'))[1], letter, 'the picture, not the new letter');
+  assert.equal((await api('DELETE', `pictures/${id}`, {})).status, 409);
+  await publish('settings', { icon: null });
+  assert.notDeepEqual((await read('/icon.png'))[1], letter);
+  await publish('settings', { name: 'Sam & Co' });
+});
+
 test('a menu with one page in it still shows, and moving, deleting or restoring counts as a change', async () => {
   await publish('home', { inMenu: false });
   for (const id of ['services', 'articles', 'contact']) await publish(id, { inMenu: false });

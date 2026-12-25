@@ -38,6 +38,7 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `public/assets/site.css` | The look of the public pages. `DESIGN.md` explains the grid and the colours |
 | `public/assets/fonts/`, `samples/` | The typefaces, and the photos on a new site |
 | `public/assets/video.js` | Loads a YouTube video when someone presses play. The only script on the public pages |
+| `src/icon.js`, `src/letters.js` | The website's icon: a letter in the owner's colours, until they choose a picture |
 | `src/store.js` | The database: tables, drafts, publishing, backup |
 | `src/api.js`, `src/auth.js` | What the editing page calls, and signing in |
 | `src/markdown.js` | Markdown to safe HTML |
@@ -54,6 +55,7 @@ To add a new kind of block, change `BLOCKS` and `block()` in `public/admin/model
 - **Old content still opens.** The database and backups hold documents saved by earlier versions. `clean()` must accept them. Add columns and tables without removing any, because the database is only created once. A block it doesn't know is kept, not dropped.
 - **Nothing unsafe is shown.** Everything the owner types goes through `escape()`, `link()` or `toHtml()`. Keep the content security policy, with no inline scripts or styles.
 - **The setup never replaces the owner's words.** `applySetup()` only runs while nothing has been edited.
+- **The owner can always get in.** `/admin/` answers at every address. Only visitors are sent to the main one, and it can only be chosen from a page open at that address.
 - **A save never overwrites a newer one.** Every change sends the `rev` it was made from.
 - **Older websites can update.** In the project itself, `update/files.txt` must list every file, and a test checks it. If `wrangler.jsonc` needs a change, `update/update.js` tells the agent.
 - **No account details in the repository.** Leave database ids and secrets out of a copy that will be shared. Cloudflare may add ids to the owner's own copy. Leave those in place.

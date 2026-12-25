@@ -5,7 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { newBackup, openBackup } from '../public/admin/backup.js';
+import { crc32, inflateSync } from 'node:zlib';
 import { PATHS } from '../public/admin/icons.js';
+import { letterIcon, letterOf } from '../src/icon.js';
 import { toMarkdown } from '../public/admin/markdown.js';
 import { BLOCKS, clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
 import { build, cleanAnswers, FIRST, HOME, KINDS, OPENINGS, PALETTES, TYPEFACES } from '../public/admin/setup.js';
@@ -185,6 +187,25 @@ test('settings saved before there were layouts still open', () => {
 test('contrast', () => {
   assert.equal(Math.round(contrast('#000000', '#ffffff')), 21);
   assert.ok(contrast('#777777', '#ffffff') < 4.5);
+});
+
+test('icon: any name gets one, and it is a whole PNG', () => {
+  for (const [name, letter] of [['sam jones', 'S'], ['“Élan”', 'E'], ['3 Bees', '3'], ['山田', ''], ['Жук', ''], ['', ''], ['🌱', '']]) assert.equal(letterOf(name), letter, name);
+  for (const { colours } of Object.values(PALETTES)) {
+    const png = Buffer.from(letterIcon({ name: 'Sam', colours }));
+    let at = 8;
+    const pieces = {};
+    while (at < png.length) {
+      const size = png.readUInt32BE(at);
+      const named = png.subarray(at + 4, at + 8 + size);
+      assert.equal(png.readUInt32BE(at + 8 + size), crc32(named));
+      pieces[named.toString('latin1', 0, 4)] = named.subarray(4);
+      at += 12 + size;
+    }
+    assert.deepEqual(Object.keys(pieces), ['IHDR', 'PLTE', 'IDAT', 'IEND']);
+    assert.equal(inflateSync(pieces.IDAT).length, 192 * 97);
+    assert.equal(`#${pieces.PLTE.subarray(0, 3).toString('hex')}`, colours.accent);
+  }
 });
 
 test('every kind of part has a drawing in the editing page', () => {

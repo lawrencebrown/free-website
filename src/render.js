@@ -1,5 +1,5 @@
 // Draws the public pages. The look is in public/assets/site.css.
-import { FONTS, isSample, link, pictureUrl, videoId, wordsOn } from '../public/admin/model.js';
+import { FONTS, isGoogleCode, isSample, link, pictureUrl, videoId, wordsOn } from '../public/admin/model.js';
 import { escape, sections, toHtml } from './markdown.js';
 import { pathOf } from './store.js';
 
@@ -119,8 +119,12 @@ function describe(doc, settings, isHome) {
   return start.length > 155 ? `${start.slice(0, 155).replace(/\s\S*$/, '')}…` : start;
 }
 
+/** The address search engines and shared links should use. */
+export const mainOrigin = (settings, origin) => (settings.address ? `https://${settings.address}` : origin);
+
 export function layout(site, { title, description = '', path, body, picture, article, origin, noindex, fresh, saidAbove }) {
   const { settings, menu } = site;
+  origin = mainOrigin(settings, origin);
   const isHome = path === '/';
   const share = picture ?? settings.picture;
   // The name of the site already leads home.
@@ -154,7 +158,8 @@ ${noindex || !settings.searchable ? '<meta name="robots" content="noindex">' : `
 <meta property="og:site_name" content="${escape(settings.name)}">
 ${path ? `<meta property="og:url" content="${origin}${path}">` : ''}
 ${share ? `<meta property="og:image" content="${origin}${pictureUrl(share.id)}">\n<meta name="twitter:card" content="summary_large_image">` : ''}
-<link rel="icon" href="data:,">
+${isHome && isGoogleCode(settings.google) ? `<meta name="google-site-verification" content="${escape(settings.google)}">\n` : ''}<link rel="icon" href="/icon.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icon.png">
 <link rel="alternate" type="application/rss+xml" title="${escape(settings.name)}" href="/feed.xml">
 ${['geist', 'inter'].includes(font) ? `<link rel="preload" href="/assets/fonts/${font}-latin.woff2" as="font" type="font/woff2" crossorigin>` : ''}
 <link rel="stylesheet" href="/assets/site.css">

@@ -1,8 +1,9 @@
 // The whole site: public pages, the editing page's API, and pictures.
-import { clean, isPictureId } from '../public/admin/model.js';
+import { clean, isPictureId, isSample } from '../public/admin/model.js';
 import { handleApi } from './api.js';
 import { isSignedIn } from './auth.js';
-import { feed, missing, page, sitemap, theme, themeKey } from './render.js';
+import { letterIcon } from './icon.js';
+import { feed, mainOrigin, missing, page, sitemap, theme, themeKey } from './render.js';
 import { get, livePages, load, loadStarter, prepare, redirectFor } from './store.js';
 
 const SECURITY = {
@@ -18,6 +19,9 @@ function reply(body, type, { status = 200, cache = 'no-cache', ...headers } = {}
 /** Not kept by browsers, so an address can later be changed back. */
 const redirect = (to, status = 302) => new Response(null, { status, headers: { Location: to, 'Cache-Control': 'no-cache' } });
 const html = (body, options) => reply(body, 'text/html', options);
+
+// Phones and older programs ask for the last two without being told to.
+const ICONS = ['/icon.png', '/favicon.ico', '/apple-touch-icon.png'];
 
 const isLocal = host => host === 'localhost' || host.endsWith('.localhost') || /^(\d+\.){3}\d+$|^\[/.test(host);
 
@@ -78,18 +82,29 @@ async function respond(request, env) {
     return new Response(value, { headers: { 'Content-Type': metadata?.type ?? 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } });
   }
 
-  if (path === '/sitemap.xml') return reply(sitemap(db ? await livePages(db) : [{ path: '/', published: new Date().toISOString() }], origin), 'application/xml');
-
   const slugs = path.replace(/^\/|\/$/g, '');
   const isPost = first === 'articles' && rest[0];
   const [kind, slug] = isPost ? ['post', slugs.slice('articles/'.length)] : ['page', slugs];
   const site = db ? await load(db, kind, slug, path === '/feed.xml') : loadStarter(kind, slug);
 
-  if (path === '/theme.css') return reply(theme(site.settings), 'text/css');
-  if (path === '/feed.xml') return reply(feed(site, origin), 'application/rss+xml');
+  const { settings } = site;
+  if (path === '/theme.css') return reply(theme(settings), 'text/css');
+  if (ICONS.includes(path)) {
+    const headers = type => ({ 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' });
+    const { value, metadata } = settings.icon && env.PICTURES && !isSample(settings.icon.id)
+      ? await env.PICTURES.getWithMetadata(`${settings.icon.id}/small`, { type: 'stream', cacheTtl: 3600 }) : {};
+    return value ? new Response(value, { headers: headers(metadata?.type ?? 'image/png') }) : new Response(letterIcon(settings), { headers: headers('image/png') });
+  }
+
+  // One website at two addresses looks like two copies to a search engine. The editing page still answers at both,
+  // so the owner can always get back in, and what it shows is above this line.
+  if (settings.address && url.hostname !== settings.address && !isLocal(url.hostname)) return redirect(`${mainOrigin(settings)}${path}${url.search}`, 301);
+
+  if (path === '/sitemap.xml') return reply(sitemap(db ? await livePages(db) : [{ path: '/', published: new Date().toISOString() }], mainOrigin(settings, origin)), 'application/xml');
+  if (path === '/feed.xml') return reply(feed(site, mainOrigin(settings, origin)), 'application/rss+xml');
   if (path === '/robots.txt') {
     // Pages say noindex until the owner turns search on. Crawlers have to be let in to read that.
-    return reply(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${site.settings.searchable ? `Sitemap: ${origin}/sitemap.xml\n` : ''}`, 'text/plain');
+    return reply(`User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${settings.searchable ? `Sitemap: ${mainOrigin(settings, origin)}/sitemap.xml\n` : ''}`, 'text/plain');
   }
 
   if (site.item) {

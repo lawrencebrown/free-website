@@ -69,7 +69,9 @@ That is your website. Its address ends in `workers.dev`. Bookmark it.
 
 You can go through the questions again until you change something. After that, the layout, article list, colours and typeface are in **Settings**, and **New page** offers the same ready-made pages.
 
-Search engines can't list the site while you work on it. When it is ready, open **Settings**, then **Search engines**, tick **Let Google and other search engines show this site**, and publish.
+Your website's icon is the first letter of its name. To use a picture instead, open **Settings**, then **Icon**.
+
+Search engines can't list the site while you work on it. When it is ready, [help people find it](#help-people-find-it).
 
 ### For the AI agent
 
@@ -83,7 +85,7 @@ If someone asked you to help them set up their website from this page, lead them
 - **If their screen doesn't match these steps,** ask what they see. Don't guess, and don't send them to a paid plan or ask them to add a payment card.
 - **Don't write or change any code.** Setting up needs none, and there is nothing to install.
 - **Carry on after it is live.** Ask for their web address, take them to `/admin/` on it, and help them answer the questions. Then offer to write the words for each page. Ask about them first, and don't make anything up.
-- **Finish properly.** Check that they have published, bookmarked both addresses and saved their password. Ask whether they want search engines to show the website. Then tell them they can ask an agent to redesign it, as described under [Change the design](#change-the-design-with-claude-or-codex).
+- **Finish properly.** Check that they have published, bookmarked both addresses and saved their password. Ask whether they want search engines to show the website. If they do, take them through [Help people find it](#help-people-find-it). Then tell them they can ask an agent to redesign it, as described under [Change the design](#change-the-design-with-claude-or-codex).
 
 ## Write with Claude or ChatGPT
 
@@ -121,12 +123,36 @@ Your words, pictures, colours and settings stay as they are. Changes an agent ma
 
 If the agent says it can't download the files, open its environment settings, allow internet access to `raw.githubusercontent.com`, and ask again in a new chat.
 
+## Help people find it
+
+If you want [your own web address](#use-your-own-web-address), set that up first.
+
+1. On the editing page, open **Settings**, then **Search engines**. Tick **Let Google and other search engines show this site** and publish.
+2. Open [Google Search Console](https://search.google.com/search-console) and sign in with a Google account. It is free. Choose **URL prefix** and enter your website's address, starting with `https://`.
+3. Google asks you to prove the website is yours. Choose **HTML tag** and copy the whole tag.
+4. Go back to **Settings**, **Search engines**, paste it under **Code from Google**, and publish. Then select **Verify** in Search Console. Leave the code there afterwards.
+5. In Search Console, open **Sitemaps**, enter `sitemap.xml` and submit it. This tells Google about all your pages.
+
+It can take days or weeks for a new website to show in Google. For Bing, sign in to [Bing Webmaster Tools](https://www.bing.com/webmasters) and import your website from Search Console.
+
+If people visit you or you travel to them, also make a free [Google Business Profile](https://www.google.com/business/). That is what puts a business on the map.
+
+## Use your own web address
+
+You pay a yearly fee for the name, and nothing else changes.
+
+1. Buy it from [Cloudflare](https://dash.cloudflare.com/?to=/:account/domains/register).
+2. Open your website in **Workers & Pages**, then **Settings**, **Domains & Routes**, and add the name as a custom domain, such as `sam-jones.com`.
+3. Add it a second time with `www.` in front, such as `www.sam-jones.com`. Without this, people who type `www` find nothing.
+4. Open the editing page at the address you want people to see, such as `https://sam-jones.com/admin/`, and sign in. Open **Settings**, then **Web address**, tick the box to make it the main address, and publish.
+
+Your other addresses now lead to that one, so search engines see one website and not three copies. If you ever give the name up, turn this off first.
+
 ## Look after it
 
 - **Back it up.** In **Settings**, open **Backup** and select **Download a backup**. Do it after any big change.
 - **Undo a change.** Open the page, then **More**, and select **Earlier versions**. Choose one and publish.
 - **Change your password, or if you forget it.** In Cloudflare, open **Workers & Pages**, choose your website, then **Settings**, **Variables and Secrets**. Edit `ADMIN_PASSWORD` and deploy. This signs you out everywhere.
-- **Use your own web address.** You pay a yearly fee for the name, and nothing else changes. Buy it from [Cloudflare](https://dash.cloudflare.com/?to=/:account/domains/register), then open your website in **Workers & Pages**, **Settings**, **Domains & Routes**, and add it as a custom domain.
 
 ## What free covers
 

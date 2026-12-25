@@ -1159,6 +1159,8 @@ function words(html, onchange) {
 
 const canvasBlob = (canvas, type, quality) => new Promise(resolve => canvas.toBlob(resolve, type, quality));
 
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+
 /** Resizes a picture in the browser, then uploads it at two sizes. This also removes the photo's location. */
 async function upload(file) {
   const fail = why => new Error(`“${file.name}” ${why}`);
@@ -1166,7 +1168,7 @@ async function upload(file) {
   try { bitmap = await createImageBitmap(file); } catch {
     throw fail(/hei[cf]$/i.test(file.name) ? 'is an iPhone photo this browser can’t read. Save it as a JPEG, or add it from your phone.' : 'isn’t a picture this browser can read. Try a JPEG or PNG.');
   }
-  const id = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  const id = newId();
   let details;
   for (const [size, most] of [['large', 1800], ['small', 800]]) {
     const scale = Math.min(1, most / Math.max(bitmap.width, bitmap.height));
@@ -1188,6 +1190,75 @@ async function upload(file) {
   }
   bitmap.close();
   return api('POST', `pictures/${id}`, { ...details, name: file.name, alt: '' });
+}
+
+/** A square copy of a picture, for the icon. It is a PNG, because Google and phones don't all take the other kinds. */
+async function squareIcon(picture) {
+  const response = await fetch(pictureUrl(picture.id));
+  if (!response.ok) throw new Error('That picture couldn’t be read. Try another one.');
+  const bitmap = await createImageBitmap(await response.blob());
+  const side = Math.min(bitmap.width, bitmap.height);
+  const id = newId();
+  for (const [size, wide] of [['large', 512], ['small', 192]]) {
+    const canvas = h('canvas', { width: wide, height: wide });
+    const context = canvas.getContext('2d');
+    context.imageSmoothingQuality = 'high';
+    // An iPhone shows see-through parts as black.
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, wide, wide);
+    context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, wide, wide);
+    await api('PUT', `pictures/${id}/${size}`, await canvasBlob(canvas, 'image/png'));
+  }
+  bitmap.close();
+  return api('POST', `pictures/${id}`, { w: 512, h: 512, name: 'Icon', alt: '' });
+}
+
+/** The website's icon: its first letter, or a picture. */
+function iconField(doc, touch) {
+  const area = h('div', { class: 'card stack' });
+  const status = h('p', { class: 'quiet small', role: 'status' });
+  const draw = () => {
+    const choose = async () => {
+      const [picked] = await choosePictures(false);
+      if (!picked) return;
+      status.textContent = 'Making the icon…';
+      const made = await attempt(() => squareIcon(picked));
+      status.textContent = '';
+      if (!made) return;
+      doc.icon = { id: made.id, w: made.w, h: made.h, alt: '' };
+      draw();
+      area.querySelector('button').focus();
+      touch();
+    };
+    area.replaceChildren(h('p', {}, 'The small picture in a browser tab, in Google’s results and on a phone’s home screen.'),
+      doc.icon ? h('img', { class: 'site-icon', src: pictureUrl(doc.icon.id, 'small'), width: 96, height: 96, alt: 'Your icon' })
+        : h('p', { class: 'quiet' }, 'It is the first letter of your site’s name, in the colour of your contact band.'),
+      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: choose }, doc.icon ? 'Change picture' : 'Use a picture'),
+        doc.icon && h('button', { type: 'button', onclick: () => { doc.icon = null; draw(); area.querySelector('button').focus(); touch(); } }, 'Use the letter')),
+      h('p', { class: 'hint small' }, 'A simple picture works best. The middle of it is cut to a square. Browsers can take a day to show a new one, and Google longer.'), status);
+  };
+  draw();
+  return area;
+}
+
+/** Which address visitors see, when the website has its own and the one from Cloudflare. */
+function addressField(doc, touch) {
+  const area = h('div', { class: 'card stack' });
+  const here = location.hostname;
+  const own = !/(^|\.)(workers\.dev|localhost)$|^[\d.]+$|^\[/.test(here);
+  const draw = () => {
+    const set = value => { doc.address = value; draw(); (area.querySelector('input') ?? area.querySelector('button'))?.focus(); touch(); };
+    area.replaceChildren(...[
+      h('p', {}, doc.address ? `Your main address is ${doc.address}. Visitors who use another one are sent there, and search engines list only that one.`
+        : own ? 'Your website may answer at more than one address. Choose this one, so search engines don’t see two copies.'
+          : 'Your website uses the free address from Cloudflare. If you buy your own, connect it in Cloudflare, open the editing page there and come back to this setting.'),
+      own && check(`Make ${here} the main address`, doc.address === here, on => set(on ? here : '')),
+      doc.address && doc.address !== here && h('div', {}, h('button', { type: 'button', onclick: () => set('') }, `Stop using ${doc.address}`)),
+      (doc.address || own) && h('p', { class: 'hint small' }, 'If you ever stop paying for that address, turn this off first. The editing page always opens at the workers.dev address too.')
+    ].filter(Boolean));
+  };
+  draw();
+  return area;
 }
 
 async function uploadAll(files, status) {
@@ -1364,13 +1435,17 @@ function settingsParts(doc, touch, setup) {
   return [
     { key: 'name', name: 'Name and description', detail: () => doc.name, draw: () => card(field('Name of your site', doc.name, set('name'), { maxlength: 120 }),
       field('Description', doc.description, set('description'), { rows: 2, maxlength: 300, hint: 'One sentence for search results.' })) },
-    { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => card(check('Let Google and other search engines show this site', doc.searchable, set('searchable'))) },
+    { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => card(check('Let Google and other search engines show this site', doc.searchable, set('searchable')),
+      field('Code from Google', doc.google, set('google'), { maxlength: 1000, autocapitalize: 'off', spellcheck: false,
+        hint: 'Optional. Google Search Console asks you to prove the website is yours. Choose HTML tag there, copy the whole tag, paste it here and publish.' })) },
+    { key: 'address', name: 'Web address', detail: () => doc.address || 'Any address that works', draw: () => addressField(doc, touch) },
     { key: 'bottom', name: 'Bottom of every page', detail: () => 'Email, phone, links', draw: () => [card(h('div', { class: 'two' }, field('Email', doc.email, set('email'), { type: 'email', maxlength: 200 }),
       field('Phone', doc.phone, set('phone'), { type: 'tel', maxlength: 40 })), field('Small print', doc.footer, set('footer'), { maxlength: 300, hint: 'Such as a professional registration.' })), links] },
     { key: 'layout', name: 'Layout', detail: () => LAYOUTS[doc.layout]?.name, draw: () => card(setup && h('p', {}, 'You haven’t changed any of the sample words yet, so you can still ', h('a', { href: '#/setup' }, 'go through the setup'), '.'),
       pick('How pages are laid out', LAYOUTS, doc.layout, set('layout')), pick('How articles are listed', LISTS, doc.list, set('list'))) },
     { key: 'look', name: 'Colours and typeface', detail: () => `${palette()}, ${FONTS[doc.font]}`, draw: () => card(colours, warning,
       pick('Typeface', Object.fromEntries(Object.entries(FONTS).map(([key, name]) => [key, { name }])), doc.font, set('font'))) },
+    { key: 'icon', name: 'Icon', detail: () => (doc.icon ? 'Your picture' : 'First letter of the name'), draw: () => iconField(doc, touch) },
     { key: 'sharing', name: 'Sharing picture', detail: () => (doc.picture ? 'Chosen' : 'None chosen'), draw: () => pictureField('Picture shown when someone shares a link', doc, 'picture', touch) },
     { key: 'backup', name: 'Backup', detail: () => 'Download or restore', draw: () => card(h('p', {}, 'Your words and pictures are kept in your Cloudflare account. Download a copy now and then.'), backup()) }
   ];

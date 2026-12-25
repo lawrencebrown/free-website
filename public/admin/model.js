@@ -108,6 +108,12 @@ function kept(value) {
   return { type: 'kept', was: value };
 }
 
+/** The name of an address, such as www.example.com, or nothing. */
+const hostname = value => (/^(?=.{4,253}$)([a-z\d]([a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]*[a-z\d]$/.test(value) ? value : '');
+/** Google gives people a whole tag to paste. Only the code in it is kept. */
+const googleCode = value => /content\s*=\s*["'“”]?([\w=+/-]+)/i.exec(line(value, 1000))?.[1] ?? line(value);
+export const isGoogleCode = value => /^[\w=+/-]{20,100}$/.test(value);
+
 const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const colour = (value, fallback) => (/^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback);
@@ -134,7 +140,9 @@ export function clean(kind, doc = {}) {
       name: line(doc.name, 120), description: line(doc.description), footer: line(doc.footer),
       email: line(doc.email, 200), phone: line(doc.phone, 40),
       links: list(doc.links, 12).map(item => ({ label: line(item?.label, 80), href: line(item?.href, 2000) })),
-      picture: picture(doc.picture),
+      picture: picture(doc.picture), icon: picture(doc.icon),
+      // Where visitors are sent, when the site answers at more than one address.
+      address: hostname(doc.address), google: googleCode(doc.google),
       // Earlier versions only asked where the menu goes.
       layout: oneOf(doc.layout ?? doc.menu, Object.keys(LAYOUTS)), list: oneOf(doc.list, ['words', 'titles', 'pictures']),
       font: oneOf(doc.font, Object.keys(FONTS)),
@@ -159,6 +167,7 @@ export function problems(kind, doc) {
   if (kind === 'settings') {
     if (!doc.name) found.push('Add the name of your site.');
     if (doc.email && !link(doc.email)?.startsWith('mailto:')) found.push('Check the email address.');
+    if (doc.google && !isGoogleCode(doc.google)) found.push('Check the code from Google. In Search Console choose HTML tag, then copy the whole tag.');
     for (const item of doc.links) {
       if (!item.label && !item.href) { found.push('One of the links is empty. Fill it in, or remove it.'); continue; }
       if (!item.label) found.push('Every link needs a name.');

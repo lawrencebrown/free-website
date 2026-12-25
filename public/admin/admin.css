@@ -175,6 +175,7 @@ input[type=color] { display: block; width: 64px; height: var(--height); padding:
 
 /* Pictures */
 .thumb, .no-picture { display: block; width: 100%; height: auto; max-height: 320px; border-radius: 4px; background: var(--shade); object-fit: contain; }
+.site-icon { border-radius: 8px; }
 .no-picture { display: grid; place-items: center; height: 160px; color: var(--quiet); }
 .pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); gap: 16px; }
 .page > .pictures { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); }

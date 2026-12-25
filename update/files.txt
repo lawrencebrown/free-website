@@ -38,7 +38,9 @@ public/assets/site.css
 public/assets/video.js
 src/api.js
 src/auth.js
+src/icon.js
 src/index.js
+src/letters.js
 src/markdown.js
 src/render.js
 src/starter.js
