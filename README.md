@@ -2,13 +2,28 @@
 
 A small website for one person: a few pages, articles and pictures, with its own editing page. It is free to run, and you set it up in your browser. There is nothing to install.
 
-**[Start here: set it up](#set-it-up)**
+## Start here
+
+Copy this and paste it into [Claude](https://claude.ai), [ChatGPT](https://chatgpt.com) or another AI agent that can open web pages:
+
+```text
+Read https://github.com/lawrencebrown/free-website
+and help me set up my own free website.
+I'm starting from scratch and I can only use a browser.
+Help me make the accounts I need, then guide me until my website is live.
+Give me one step at a time and wait for me to say it worked.
+Never ask me for a password.
+```
+
+It takes you through everything, starting with two free accounts. Allow about 20 minutes. You need an email address and somewhere safe to save a password.
+
+Would you rather do it without an agent? [Follow the steps yourself](#set-it-up).
+
+## What you get
 
 | Your website | The page where you edit it |
 | --- | --- |
 | ![A gardener’s home page, with a heading, a few words, a Get in touch button and a large photo](docs/website.webp) | ![The same home page being edited: a list of its parts on the left, and on the right the photo and the words of the part that is open](docs/editing-page.webp) |
-
-You get:
 
 - The pages you choose, such as About, Services, Work, Articles and Contact. You can rename, reorder, add or remove them later.
 - A menu along the top or in a sidebar, and a home page with the parts you pick.
@@ -19,7 +34,7 @@ You get:
 
 ## Set it up
 
-Allow about 20 minutes. You need an email address and somewhere safe to save a password.
+These are the steps your agent follows with you. You can also follow them on your own.
 
 ### 1. Make two free accounts
 
@@ -56,11 +71,19 @@ You can go through the questions again until you change something. After that, t
 
 Search engines can't list the site while you work on it. When it is ready, open **Settings**, then **Search engines**, tick **Let Google and other search engines show this site**, and publish.
 
-### Get help as you go
+### For the AI agent
 
-Paste this into Claude or ChatGPT if you want to be guided through it:
+If someone asked you to help them set up their website from this page, lead them through steps 1 to 3 above. They have probably never used GitHub or Cloudflare.
 
-> Read https://github.com/lawrencebrown/free-website and help me set up my website. I can only use a browser. Give me one step at a time and wait for me to say it worked. Never ask me for a password.
+- **Begin with the accounts.** Say in a sentence or two what will happen, then ask whether they already have a GitHub or a Cloudflare account. Help them make the ones they are missing, one at a time, and check that they opened each confirmation email.
+- **Give one step per message.** Include the full link, name the button to select, and say what they should see next. Then wait for their reply.
+- **They do the signing in and the selecting.** Don't ask for a password, a code from an email, a token or access to their accounts. They choose `ADMIN_PASSWORD` themselves and save it before they select **Deploy**. If they send you a screenshot, remind them to leave passwords out of it.
+- **They can't see the button on this page from your chat.** For step 2, give them this link: https://deploy.workers.cloudflare.com/?url=https://github.com/lawrencebrown/free-website
+- **Go through the Cloudflare form one box at a time.** Take care with **Create private Git repository** and the two **+ Create new** boxes.
+- **If their screen doesn't match these steps,** ask what they see. Don't guess, and don't send them to a paid plan or ask them to add a payment card.
+- **Don't write or change any code.** Setting up needs none, and there is nothing to install.
+- **Carry on after it is live.** Ask for their web address, take them to `/admin/` on it, and help them answer the questions. Then offer to write the words for each page. Ask about them first, and don't make anything up.
+- **Finish properly.** Check that they have published, bookmarked both addresses and saved their password. Ask whether they want search engines to show the website. Then tell them they can ask an agent to redesign it, as described under [Change the design](#change-the-design-with-claude-or-codex).
 
 ## Write with Claude or ChatGPT
 

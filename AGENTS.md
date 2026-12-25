@@ -2,6 +2,10 @@
 
 This is a personal website with its own editing page, run by one Cloudflare Worker. The owner is probably not a developer and may only have a browser. Use plain words. Give them one step at a time, and never ask for a password or a token.
 
+## If they don't have a website yet
+
+Someone may ask you to help them set up their own website from `lawrencebrown/free-website`. Don't change any code. Follow **For the AI agent** in `README.md`: start with their two free accounts and guide them, one step at a time, until their website is live.
+
 ## What the owner does without you
 
 Words, pictures, page order, colours and typeface are changed at `/admin/` on the live site. They are stored in Cloudflare, not in this repository. You can't read or change them from here.
