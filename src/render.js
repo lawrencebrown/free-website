@@ -1,5 +1,5 @@
 // Draws the public pages. The look is in public/assets/site.css.
-import { FONTS, isGoogleCode, isSample, link, pictureUrl, videoId, wordsOn } from '../public/admin/model.js';
+import { FONTS, isGoogleCode, isSample, link, pictureUrl, sharedPicture, videoId, wordsOn } from '../public/admin/model.js';
 import { escape, sections, toHtml } from './markdown.js';
 import { pathOf } from './store.js';
 
@@ -122,11 +122,14 @@ function describe(doc, settings, isHome) {
 /** The address search engines and shared links should use. */
 export const mainOrigin = (settings, origin) => (settings.address ? `https://${settings.address}` : origin);
 
-export function layout(site, { title, description = '', path, body, picture, article, origin, noindex, fresh, saidAbove }) {
+export function layout(site, { title, description = '', path, body, from, article, origin, noindex, fresh, saidAbove }) {
   const { settings, menu } = site;
   origin = mainOrigin(settings, origin);
   const isHome = path === '/';
-  const share = picture ?? settings.picture;
+  // Where the picture for sharing comes from: this page, or the settings.
+  const shared = from && sharedPicture(from) ? from : settings;
+  const share = sharedPicture(shared);
+  const made = share && shared.share === share.id;
   // The name of the site already leads home.
   const pages = menu.filter(page => page.id !== 'home');
   const nav = pages.map(page => {
@@ -157,7 +160,10 @@ ${noindex || !settings.searchable ? '<meta name="robots" content="noindex">' : `
 <meta property="og:type" content="${article ? 'article' : 'website'}">
 <meta property="og:site_name" content="${escape(settings.name)}">
 ${path ? `<meta property="og:url" content="${origin}${path}">` : ''}
-${share ? `<meta property="og:image" content="${origin}${pictureUrl(share.id)}">\n<meta name="twitter:card" content="summary_large_image">` : ''}
+${share ? `<meta property="og:image" content="${origin}${pictureUrl(share.id, made ? 'share' : 'large')}">
+<meta property="og:image:width" content="${made ? 1200 : share.w}">
+<meta property="og:image:height" content="${made ? 630 : share.h}">
+${share.alt ? `<meta property="og:image:alt" content="${escape(share.alt)}">\n` : ''}<meta name="twitter:card" content="summary_large_image">` : ''}
 ${isHome && isGoogleCode(settings.google) ? `<meta name="google-site-verification" content="${escape(settings.google)}">\n` : ''}<link rel="icon" href="/icon.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="alternate" type="application/rss+xml" title="${escape(settings.name)}" href="/feed.xml">
@@ -197,10 +203,10 @@ export function page(site, item, doc, origin, options = {}) {
   const body = isPost
     ? `<article><header class="block page-title">${heading}${time(doc.date)}</header>${lead}${blocks}</article>`
     : `<header class="block page-title">${heading}</header>${blocks}${index}`;
-  const first = doc.picture ?? doc.blocks.find(entry => entry.picture)?.picture ?? doc.blocks.find(entry => entry.pictures?.length)?.pictures[0];
   return layout(site, {
     title: doc.title, description: describe(doc, site.settings, isHome), path: pathOf(item.kind, item.slug ?? doc.slug),
-    body, picture: first, article: isPost, origin, fresh: isHome && site.fresh,
+    // On the home page, the one chosen in the settings comes first.
+    body, from: isHome && site.settings.picture ? site.settings : doc, article: isPost, origin, fresh: isHome && site.fresh,
     // The setup uses the description as the first heading, so a sidebar beside it needn't say it again.
     saidAbove: isHome && doc.heading === site.settings.description.replace(/\.$/, ''), ...options
   });

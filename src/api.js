@@ -10,7 +10,7 @@ const json = (data, status = 200, headers = {}) => Response.json(data, { status,
 const fail = (status, error, extra) => json({ error, ...extra }, status);
 const CONFLICT = 'This was changed in another tab or on another device. Reload the page to see the latest version.';
 const MAX_PICTURE = 5 * 1024 * 1024;
-const SIZES = ['small', 'large'];
+const SIZES = ['small', 'large', 'share'];
 
 export async function handleApi(request, env, url) {
   const { method } = request;

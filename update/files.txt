@@ -19,6 +19,7 @@ public/admin/icons.js
 public/admin/index.html
 public/admin/markdown.js
 public/admin/model.js
+public/admin/review.js
 public/admin/setup.js
 public/assets/fonts/geist-latin-ext.woff2
 public/assets/fonts/geist-latin.woff2

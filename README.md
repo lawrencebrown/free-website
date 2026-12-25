@@ -69,6 +69,8 @@ That is your website. Its address ends in `workers.dev`. Bookmark it.
 
 You can go through the questions again until you change something. After that, the layout, article list, colours and typeface are in **Settings**, and **New page** offers the same ready-made pages.
 
+When someone shares a link to a page, it shows the page's first picture. For your home page you can choose one in **Settings**, then **Sharing picture**.
+
 Your website's icon is the first letter of its name. To use a picture instead, open **Settings**, then **Icon**.
 
 Search engines can't list the site while you work on it. When it is ready, [help people find it](#help-people-find-it).
@@ -127,7 +129,7 @@ If the agent says it can't download the files, open its environment settings, al
 
 If you want [your own web address](#use-your-own-web-address), set that up first.
 
-1. On the editing page, open **Settings**, then **Search engines**. Tick **Let Google and other search engines show this site** and publish.
+1. On the editing page, open **Settings**, then **Search engines**. It lists pages that still have sample words, or a picture with no description. Put those right first. Then tick **Let Google and other search engines show this site** and publish.
 2. Open [Google Search Console](https://search.google.com/search-console) and sign in with a Google account. It is free. Choose **URL prefix** and enter your website's address, starting with `https://`.
 3. Google asks you to prove the website is yours. Choose **HTML tag** and copy the whole tag.
 4. Go back to **Settings**, **Search engines**, paste it under **Code from Google**, and publish. Then select **Verify** in Search Console. Leave the code there afterwards.
@@ -161,7 +163,7 @@ These are Cloudflare's free limits in December 2026. A personal website uses a s
 | | Free each day |
 | --- | --- |
 | Pages and pictures shown | 100,000 |
-| Pictures added | About 500 |
+| Pictures added | About 500, or fewer on a day you publish many pages with a new picture |
 
 With a lot of articles, pages that list them can be shown less often: about 10,000 times a day with 200 articles.
 

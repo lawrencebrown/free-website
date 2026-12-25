@@ -7,6 +7,7 @@ import { parseHTML } from 'linkedom';
 import { newBackup, openBackup } from '../public/admin/backup.js';
 import { crc32, inflateSync } from 'node:zlib';
 import { PATHS } from '../public/admin/icons.js';
+import { review } from '../public/admin/review.js';
 import { letterIcon, letterOf } from '../src/icon.js';
 import { toMarkdown } from '../public/admin/markdown.js';
 import { BLOCKS, clean, contrast, FONTS, LAYOUTS, link, pageSlug, problems, tooBig, slugify, videoId, wordsOn } from '../public/admin/model.js';
@@ -187,6 +188,49 @@ test('settings saved before there were layouts still open', () => {
 test('contrast', () => {
   assert.equal(Math.round(contrast('#000000', '#ffffff')), 21);
   assert.ok(contrast('#777777', '#ffffff') < 4.5);
+});
+
+test('before search: every ready-made page counts as a sample, and the owner’s own words never do', () => {
+  const asItems = built => built.map(({ id, kind, doc }) => ({ id, kind, live: clean(kind, doc) }));
+  const ids = found => found.map(({ id }) => id).sort();
+  const own = 'I help people in Leeds with their very first garden.';
+  for (const [kind, { start }] of Object.entries(KINDS)) {
+    const items = asItems(build({ ...FIRST, kind, ...start, name: 'Sam', description: own, email: 'sam@example.com' }));
+    const found = review(items, items.find(item => item.kind === 'settings').live);
+    assert.equal(found.name, false, kind);
+    assert.deepEqual(ids(found.samples), items.filter(item => !['settings', 'articles'].includes(item.id)).map(({ id }) => id).sort(), kind);
+    assert.deepEqual(found.pictures, [], kind);
+  }
+  const picture = { id: 'a'.repeat(32), w: 9, h: 9, alt: '' };
+  const page = (id, doc) => ({ id, kind: 'page', live: clean('page', { title: id, ...doc }) });
+  const items = [
+    page('home', { heading: own, blocks: [{ type: 'text', md: `${own}\n\n## About me\n\nI grew up here.\n\n[More about me](/about/)` }] }),
+    page('articles', { blocks: [] }),
+    page('about', { description: 'About Sam', blocks: [{ type: 'text', md: 'Mine.\n\n- A professional body you belong to' }] }),
+    page('work', { description: 'Work', blocks: [{ type: 'gallery', pictures: [picture] }] }),
+    page('links', { blocks: [{ type: 'preview', href: 'https://example.com', title: 'x', picture }] }),
+    { id: 'draft', kind: 'page', live: null, draft: {} }
+  ];
+  const found = review(items, clean('settings', {}));
+  assert.equal(found.name, true);
+  assert.deepEqual([ids(found.samples), ids(found.pictures), ids(found.descriptions)], [['about'], ['work'], ['links']]);
+});
+
+test('sharing: the copy only counts while it is of the picture the page shows', () => {
+  const [one, two] = ['a', 'b'].map(char => ({ id: char.repeat(32), w: 1800, h: 1200, alt: 'A "tree"' }));
+  const doc = clean('page', { title: 'About', slug: 'about', blocks: [{ type: 'picture', picture: one }], share: one.id });
+  assert.equal(doc.share, one.id);
+  assert.equal(clean('page', { ...doc, blocks: [{ type: 'picture', picture: two }] }).share, '');
+  const settings = clean('settings', { name: 'Sam', picture: two, share: two.id });
+  const draw = (item, doc, settings) => page({ settings, menu: [], posts: [] }, { kind: 'page', ...item }, doc, 'https://x.example');
+  const about = draw({ id: 'about', slug: 'about' }, doc, settings);
+  assert.match(about, new RegExp(`og:image" content="https://x.example/pictures/${one.id}/share">\\s*<meta property="og:image:width" content="1200">\\s*<meta property="og:image:height" content="630">`));
+  assert.match(about, /og:image:alt" content="A &quot;tree&quot;"/);
+  assert.match(draw({ id: 'home', slug: '' }, doc, settings), new RegExp(`og:image" content="https://x.example/pictures/${two.id}/share`), 'the owner’s choice comes first on the home page');
+  const older = draw({ id: 'about', slug: 'about' }, { ...doc, share: undefined }, settings);
+  assert.match(older, new RegExp(`${one.id}/large">\\s*<meta property="og:image:width" content="1800">`));
+  assert.match(draw({ id: 'words', slug: 'words' }, clean('page', { title: 'Words' }), settings), new RegExp(two.id));
+  assert.doesNotMatch(draw({ id: 'words', slug: 'words' }, clean('page', { title: 'Words' }), clean('settings', { name: 'Sam' })), /og:image/);
 });
 
 test('icon: any name gets one, and it is a whole PNG', () => {

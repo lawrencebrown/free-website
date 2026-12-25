@@ -288,6 +288,18 @@ async function write(page, url) {
   expect([...seen].some(path => path.includes('donau')), where, 'the new article can’t be reached from the homepage');
   expect(!await page.evaluate(() => window.hacked), where, 'code typed by the owner ran');
 
+  // Shared links show a JPEG in the shape that messages and social media want.
+  await page.goto(url + [...seen].find(path => path.includes('donau')));
+  const shared = await page.evaluate(async () => {
+    const file = await (await fetch(document.querySelector('meta[property="og:image"]').content)).blob();
+    const { width, height } = await createImageBitmap(file);
+    return `${file.type} ${width} ${height} ${file.size <= 300_000}`;
+  });
+  expect(shared === 'image/jpeg 1200 630 true', where, `the picture for shared links is ${shared}`);
+  await page.goto(`${url}/admin/#/settings/search`);
+  await page.getByRole('heading', { name: 'Still has sample words or pictures' }).waitFor();
+  await look(page, `${where} before search`);
+
   // Nothing is asked of YouTube until someone presses play. The test answers for it.
   const asked = [];
   await page.route(/youtube|ytimg|google/, route => { asked.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '<p>Player</p>' }); });

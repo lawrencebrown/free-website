@@ -75,11 +75,15 @@ async function respond(request, env) {
 
   if (first === 'pictures') {
     const [id, size] = rest;
-    if (!isPictureId(id ?? '') || !['small', 'large'].includes(size) || rest.length > 2 || !env.PICTURES) return reply('Not found', 'text/plain', { status: 404 });
-    const { value, metadata } = await env.PICTURES.getWithMetadata(`${id}/${size}`, { type: 'stream', cacheTtl: 3600 });
+    if (!isPictureId(id ?? '') || !['small', 'large', 'share'].includes(size) || rest.length > 2 || !env.PICTURES) return reply('Not found', 'text/plain', { status: 404 });
+    const read = size => env.PICTURES.getWithMetadata(`${id}/${size}`, { type: 'stream', cacheTtl: 3600 });
+    let { value, metadata } = await read(size);
+    // A backup can come back without the copy for sharing. The large one is nearly as good.
+    const instead = !value && size === 'share';
+    if (instead) ({ value, metadata } = await read('large'));
     if (!value) return reply('Not found', 'text/plain', { status: 404 });
     // A picture's address never changes what it shows, so browsers can keep it.
-    return new Response(value, { headers: { 'Content-Type': metadata?.type ?? 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+    return new Response(value, { headers: { 'Content-Type': metadata?.type ?? 'image/webp', 'Cache-Control': instead ? 'no-cache' : 'public, max-age=31536000, immutable' } });
   }
 
   const slugs = path.replace(/^\/|\/$/g, '');

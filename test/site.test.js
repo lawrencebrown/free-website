@@ -287,6 +287,11 @@ test('pictures: upload, show, refuse other files, keep while in use', async () =
   assert.match(shown.headers.get('Cache-Control'), /immutable/);
   const { rev } = await publish('services', { blocks: [{ type: 'picture', picture: { id, w: 1600, h: 900, alt: 'A tree' } }] });
   assert.match(await text('/services/'), /alt="A tree"/);
+  // Until there is a copy for sharing, its address gives the large one, and browsers don't keep that.
+  const share = async () => { const response = await visit(`/pictures/${id}/share`); return [response.status, response.headers.get('Content-Type'), response.headers.get('Cache-Control').includes('immutable')]; };
+  assert.deepEqual(await share(), [200, 'image/webp', false]);
+  assert.equal((await visit(`/pictures/${'9'.repeat(32)}/share`)).status, 404);
+  assert.equal((await api('PUT', `pictures/${id}/share`, new Uint8Array([0xff, 0xd8, 0xff, 0]))).status, 200);
   assert.equal((await api('DELETE', `pictures/${id}`, {})).status, 409);
   assert.ok(rev);
 });

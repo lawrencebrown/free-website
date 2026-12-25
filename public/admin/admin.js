@@ -2,8 +2,9 @@
 // changes save as a private draft as you type, and Publish makes the draft live.
 import { newBackup, openBackup } from './backup.js';
 import { icon } from './icons.js';
-import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, MAX_GALLERY, pictureUrl, slugify, videoId } from './model.js';
+import { BLOCKS, clean, contrast, FIXED, FONTS, LAYOUTS, link, isSample, MAX_GALLERY, pictureUrl, sharedPicture, slugify, videoId } from './model.js';
 import { toMarkdown } from './markdown.js';
+import { review } from './review.js';
 import { cleanAnswers, FIRST, HOME, KINDS, LISTS, OPENINGS, pageDoc, PAGES, PALETTES, TYPEFACES } from './setup.js';
 
 const app = document.getElementById('app');
@@ -556,6 +557,13 @@ async function editScreen(id, part) {
   async function publish() {
     publishButton.disabled = true;
     await queue(async () => {
+      const shared = sharedPicture(doc);
+      if (shared && !isSample(shared.id) && doc.share !== shared.id && !blocked) {
+        draw('Publishing…');
+        publishButton.disabled = true;
+        // Without it, shared links show the picture as it is, so this never stops the page from being published.
+        try { await makeShare(shared); doc.share = shared.id; version++; } catch (error) { console.error(error); }
+      }
       const typed = version;
       // Words typed after this moment stay as the next draft.
       await send();
@@ -1213,6 +1221,52 @@ async function squareIcon(picture) {
   return api('POST', `pictures/${id}`, { w: 512, h: 512, name: 'Icon', alt: '' });
 }
 
+/**
+ * A copy of a picture in the shape and format that messages and social media show. It is a JPEG, because not all of them
+ * take WebP. A picture that is nearly square or tall is kept whole on the website's background, so no heads are cut off.
+ */
+async function makeShare({ id }) {
+  const response = await fetch(pictureUrl(id));
+  if (!response.ok) throw new Error('The picture couldn’t be read.');
+  const [bitmap, { live }] = await Promise.all([response.blob().then(createImageBitmap), api('GET', 'items/settings')]);
+  const [w, tall] = [1200, 630];
+  const canvas = h('canvas', { width: w, height: tall });
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.fillStyle = live.colours?.background ?? '#fff';
+  context.fillRect(0, 0, w, tall);
+  const fit = bitmap.width / bitmap.height >= 1.3 ? Math.max : Math.min;
+  const scale = fit(w / bitmap.width, tall / bitmap.height);
+  const [across, down] = [bitmap.width * scale, bitmap.height * scale];
+  context.drawImage(bitmap, (w - across) / 2, (tall - down) / 2, across, down);
+  bitmap.close();
+  let blob;
+  // WhatsApp is said to leave out pictures much over 300 KB.
+  for (const quality of [0.85, 0.7, 0.55]) {
+    blob = await canvasBlob(canvas, 'image/jpeg', quality);
+    if (blob.size <= 300_000) break;
+  }
+  await api('PUT', `pictures/${id}/share`, blob);
+}
+
+/** What is worth a look before search engines are let in, with links to each page. */
+function searchReview(doc) {
+  const box = h('div', { class: 'card stack', role: 'status' }, h('p', { class: 'quiet' }, 'Checking your pages…'));
+  const list = (title, hint, found) => found.length > 0 && h('div', {}, h('h3', {}, title), hint && h('p', { class: 'hint small' }, hint),
+    h('ul', { class: 'lines' }, found.map(({ href, title }) => h('li', {}, h('a', { href }, title)))));
+  const pages = found => found.map(({ id, title }) => ({ href: `#/edit/${id}`, title }));
+  api('GET', 'export').then(({ items }) => {
+    const found = review(items, doc);
+    const parts = [
+      list('Still has sample words or pictures', '', [...(found.name ? [{ href: '#/settings/name', title: 'The description of your site' }] : []), ...pages(found.samples)]),
+      list('Has a picture with no description', 'People who can’t see it hear the description, and search engines read it. Leave it empty if the picture is only decoration.', pages(found.pictures)),
+      list('No description for search results', 'Google shows words from the page instead, which is often fine. To write your own, open the page, then Search and address.', pages(found.descriptions))
+    ].filter(Boolean);
+    box.replaceChildren(...(parts.length ? [h('h2', {}, 'Worth a look first'), ...parts] : [h('p', {}, 'Your published pages look ready for search engines.')]));
+  }).catch(() => box.remove());
+  return box;
+}
+
 /** The website's icon: its first letter, or a picture. */
 function iconField(doc, touch) {
   const area = h('div', { class: 'card stack' });
@@ -1435,9 +1489,9 @@ function settingsParts(doc, touch, setup) {
   return [
     { key: 'name', name: 'Name and description', detail: () => doc.name, draw: () => card(field('Name of your site', doc.name, set('name'), { maxlength: 120 }),
       field('Description', doc.description, set('description'), { rows: 2, maxlength: 300, hint: 'One sentence for search results.' })) },
-    { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => card(check('Let Google and other search engines show this site', doc.searchable, set('searchable')),
+    { key: 'search', name: 'Search engines', detail: () => (doc.searchable ? 'Your site can be listed' : 'Not listed'), draw: () => [card(check('Let Google and other search engines show this site', doc.searchable, set('searchable')),
       field('Code from Google', doc.google, set('google'), { maxlength: 1000, autocapitalize: 'off', spellcheck: false,
-        hint: 'Optional. Google Search Console asks you to prove the website is yours. Choose HTML tag there, copy the whole tag, paste it here and publish.' })) },
+        hint: 'Optional. Google Search Console asks you to prove the website is yours. Choose HTML tag there, copy the whole tag, paste it here and publish.' })), searchReview(doc)] },
     { key: 'address', name: 'Web address', detail: () => doc.address || 'Any address that works', draw: () => addressField(doc, touch) },
     { key: 'bottom', name: 'Bottom of every page', detail: () => 'Email, phone, links', draw: () => [card(h('div', { class: 'two' }, field('Email', doc.email, set('email'), { type: 'email', maxlength: 200 }),
       field('Phone', doc.phone, set('phone'), { type: 'tel', maxlength: 40 })), field('Small print', doc.footer, set('footer'), { maxlength: 300, hint: 'Such as a professional registration.' })), links] },
@@ -1446,7 +1500,7 @@ function settingsParts(doc, touch, setup) {
     { key: 'look', name: 'Colours and typeface', detail: () => `${palette()}, ${FONTS[doc.font]}`, draw: () => card(colours, warning,
       pick('Typeface', Object.fromEntries(Object.entries(FONTS).map(([key, name]) => [key, { name }])), doc.font, set('font'))) },
     { key: 'icon', name: 'Icon', detail: () => (doc.icon ? 'Your picture' : 'First letter of the name'), draw: () => iconField(doc, touch) },
-    { key: 'sharing', name: 'Sharing picture', detail: () => (doc.picture ? 'Chosen' : 'None chosen'), draw: () => pictureField('Picture shown when someone shares a link', doc, 'picture', touch) },
+    { key: 'sharing', name: 'Sharing picture', detail: () => (doc.picture ? 'Chosen' : 'None chosen'), draw: () => pictureField('Picture shown when someone shares your home page, or a page with no picture', doc, 'picture', touch) },
     { key: 'backup', name: 'Backup', detail: () => 'Download or restore', draw: () => card(h('p', {}, 'Your words and pictures are kept in your Cloudflare account. Download a copy now and then.'), backup()) }
   ];
 }
@@ -1471,10 +1525,11 @@ function backup() {
     const { pictures, ...content } = await api('GET', 'export');
     const data = newBackup(content);
     const missing = [];
+    const shared = new Set(content.items.flatMap(item => [item.live?.share, item.draft?.share]));
     for (const [index, picture] of pictures.entries()) {
       status.textContent = `Copying picture ${index + 1} of ${pictures.length}…`;
       const files = {};
-      for (const size of ['large', 'small']) {
+      for (const size of ['large', 'small', ...(shared.has(picture.id) ? ['share'] : [])]) {
         const response = await fetch(pictureUrl(picture.id, size));
         if (response.ok) files[size] = await toBase64(await response.blob());
       }

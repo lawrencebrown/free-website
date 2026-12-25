@@ -43,6 +43,7 @@ If the owner asks for the newest version of free-website, follow https://raw.git
 | `src/api.js`, `src/auth.js` | What the editing page calls, and signing in |
 | `src/markdown.js` | Markdown to safe HTML |
 | `public/admin/` | The editing page. `model.js` is shared with the Worker. `icons.js` has the drawings |
+| `public/admin/review.js` | What the editing page points out before search engines are let in |
 | `public/admin/setup.js` | The first-time questions, and the sample pages and settings each answer makes. The Worker builds the site from it, and `src/starter.js` uses its first answers |
 | `docs/` | The pictures in `README.md`. The website doesn't use them |
 | `update/` | Brings an older website up to date. `steps.md` says how. `files.txt` lists every file in the project |

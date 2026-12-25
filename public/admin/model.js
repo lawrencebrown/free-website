@@ -134,7 +134,15 @@ export function tooBig(doc) {
   return null;
 }
 
+/** The picture shown when someone shares this page: its main one, or the first one on it. */
+export const sharedPicture = doc => doc.picture ?? doc.blocks?.find(item => item.picture)?.picture ?? doc.blocks?.find(item => item.pictures?.length)?.pictures[0] ?? null;
+
+/** `share` is the id of the picture that a copy for sharing was made from. It only counts while that is still the picture. */
 export function clean(kind, doc = {}) {
+  const cleaned = fields(kind, doc);
+  return { ...cleaned, share: doc.share && doc.share === sharedPicture(cleaned)?.id ? doc.share : '' };
+}
+function fields(kind, doc) {
   if (kind === 'settings') {
     return {
       name: line(doc.name, 120), description: line(doc.description), footer: line(doc.footer),
@@ -217,5 +225,6 @@ export function wordsOn(under, { background, text }) {
   return options.find(option => contrast(option, under) >= 4.5) ?? options.sort((a, b) => contrast(b, under) - contrast(a, under))[0];
 }
 
+/** `size` is large, small or share: a JPEG of 1200 by 630, for programs that show a link. */
 export const pictureUrl = (id, size = 'large') => (id === 'sample' ? '/assets/sample.png'
   : isSample(id) ? `/assets/samples/${id.slice('sample-'.length)}.webp` : `/pictures/${id}/${size}`);
